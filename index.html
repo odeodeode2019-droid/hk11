@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>HK11 診断ツール <span class="sub">v2</span></h1>
+<h1>HK11 診断ツール <span class="sub">v3</span></h1>
 <div class="sub">Wearfit Pro ウォッチの通信口を調べて、やりとりを記録します</div>
 
 <div id="nobt" class="warnbox" style="display:none;margin-top:12px">
@@ -94,7 +94,8 @@
     "0000fe59-0000-1000-8000-00805f9b34fb",
   ];
   const BLOCKLISTED = new Set([0x1812]); // HID はブラウザ側で禁止
-  const optionalServices = [...std16.filter(u => !BLOCKLISTED.has(u)), ...fe16, ...ff16, ...misc16, ...uuid128];
+  const full = u => typeof u === "number" ? `0000${u.toString(16).padStart(4,"0")}-0000-1000-8000-00805f9b34fb` : u.toLowerCase();
+  const optionalServices = [...std16.filter(u => !BLOCKLISTED.has(u)), ...fe16, ...ff16, ...misc16, ...uuid128].map(full);
 
   const names = {
     "00001800":"Generic Access","00001801":"Generic Attribute","0000180a":"Device Information",
@@ -125,24 +126,38 @@
 
   window.addEventListener("error", e => log("スクリプトエラー: " + e.message, "l-err"));
   window.addEventListener("unhandledrejection", e => log("未処理エラー: " + (e.reason && e.reason.message || e.reason), "l-err"));
-  log("診断ツール v2 起動 / " + navigator.userAgent);
+  log("診断ツール v3 起動 / " + navigator.userAgent);
   log("Web Bluetooth: " + (navigator.bluetooth ? "あり" : "なし"));
   if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
 
-  const minimalServices = [0x1800,0x1801,0x180a,0x180f,0x1805,0x180d,0xfee7,0xff00,0xfff0,"6e400001-b5a3-f393-e0a9-e50e24dcca9d"];
+  const minimalServices = [0x1800,0x1801,0x180a,0x180f,0x1805,0x180d,0xfee7,0xff00,0xfff0,"6e400001-b5a3-f393-e0a9-e50e24dcca9d"].map(full);
+  const errText = e => {
+    if (e == null) return String(e);
+    if (typeof e === "string") return e;
+    let t = (e.name || "") + (e.message ? ": " + e.message : "");
+    if (!t) { try { t = JSON.stringify(e); } catch {} }
+    if (!t || t === "{}") t = String(e);
+    return t;
+  };
   async function pick(list) {
-    return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: list });
+    const opts = { acceptAllDevices: true };
+    if (list) opts.optionalServices = list;
+    return navigator.bluetooth.requestDevice(opts);
   }
   $("btnConnect").onclick = async () => {
     log("ボタン押下: 機器を探します");
     setStatus("デバイス選択中…");
     try {
-      try { device = await pick(optionalServices); }
-      catch (e) {
-        if (e.name === "NotFoundError" && /cancel/i.test(e.message)) throw e;
-        log(`広い候補リストで失敗 (${e.name}: ${e.message})。最小リストで再試行します`, "l-err");
-        device = await pick(minimalServices);
+      const tries = [["広い候補", optionalServices], ["最小候補", minimalServices], ["候補なし", null]];
+      let lastErr = null; device = null;
+      for (const [nm, list] of tries) {
+        try { log(`試行: ${nm} (${list ? list.length : 0}件)`); device = await pick(list); break; }
+        catch (e) {
+          lastErr = e; log(`  失敗: ${errText(e)}`, "l-err");
+          if (/cancel/i.test(errText(e))) break;
+        }
       }
+      if (!device) throw lastErr;
       $("devname").textContent = `名前: ${device.name || "(なし)"} / ID: ${device.id}`;
       log(`選択: ${device.name || "(名前なし)"}`);
       device.addEventListener("gattserverdisconnected", onDisconnected);
@@ -153,8 +168,8 @@
       $("btnDisconnect").disabled = false;
       await discover();
     } catch (e) {
-      setStatus(`エラー: ${e.name}: ${e.message}`, "var(--err)");
-      log(`接続エラー: ${e.name}: ${e.message}`, "l-err");
+      setStatus(`エラー: ${errText(e)}`, "var(--err)");
+      log(`接続エラー: ${errText(e)}`, "l-err");
     }
   };
 
