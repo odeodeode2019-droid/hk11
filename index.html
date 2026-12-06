@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>HK11 診断ツール</h1>
+<h1>HK11 診断ツール <span class="sub">v2</span></h1>
 <div class="sub">Wearfit Pro ウォッチの通信口を調べて、やりとりを記録します</div>
 
 <div id="nobt" class="warnbox" style="display:none;margin-top:12px">
@@ -83,17 +83,15 @@
   const std16 = [0x1800,0x1801,0x1802,0x1803,0x1804,0x1805,0x1806,0x180a,0x180d,0x180f,0x1810,0x1812,0x1814,0x1816,0x181c,0x181d];
   const fe16 = []; for (let i = 0xfe00; i <= 0xfeff; i++) fe16.push(i);   // ベンダー割当の16bit
   const ff16 = []; for (let i = 0xff00; i <= 0xff1f; i++) ff16.push(i);
-  const misc16 = [0xae00,0xae30,0xae3a,0xae40,0xa800,0xd0ff,0xfff0,0x6006,0x7905,0x0001,0x1530];
+  const misc16 = [0xae00,0xae30,0xae3a,0xae40,0xa800,0xd0ff,0xfff0,0x6006];
   const uuid128 = [
     "6e400001-b5a3-f393-e0a9-e50e24dcca9d", // Nordic UART
     "0000fee7-0000-1000-8000-00805f9b34fb",
     "00010203-0405-0607-0809-0a0b0c0d1910", // Telink OTA 系
     "00010203-0405-0607-0809-0a0b0c0d1912",
     "0000d0ff-3c17-d293-8e48-14fe2e4da212",
-    "f000ffc0-0451-4000-b000-000000000000", // TI OAD
     "8e400001-f315-4f60-9fb8-838830daea50", // Buttonless DFU
     "0000fe59-0000-1000-8000-00805f9b34fb",
-    "7905f431-b5ce-4e99-a40f-4b1e122d00d0", // ANCS (参考)
   ];
   const BLOCKLISTED = new Set([0x1812]); // HID はブラウザ側で禁止
   const optionalServices = [...std16.filter(u => !BLOCKLISTED.has(u)), ...fe16, ...ff16, ...misc16, ...uuid128];
@@ -125,12 +123,26 @@
   const short = u => u.startsWith("0000") && u.endsWith("-0000-1000-8000-00805f9b34fb") ? "0x" + u.slice(4,8) : u;
   const setStatus = (t, color) => { $("status").textContent = t; $("status").style.color = color || ""; };
 
+  window.addEventListener("error", e => log("スクリプトエラー: " + e.message, "l-err"));
+  window.addEventListener("unhandledrejection", e => log("未処理エラー: " + (e.reason && e.reason.message || e.reason), "l-err"));
+  log("診断ツール v2 起動 / " + navigator.userAgent);
+  log("Web Bluetooth: " + (navigator.bluetooth ? "あり" : "なし"));
   if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
 
+  const minimalServices = [0x1800,0x1801,0x180a,0x180f,0x1805,0x180d,0xfee7,0xff00,0xfff0,"6e400001-b5a3-f393-e0a9-e50e24dcca9d"];
+  async function pick(list) {
+    return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: list });
+  }
   $("btnConnect").onclick = async () => {
+    log("ボタン押下: 機器を探します");
+    setStatus("デバイス選択中…");
     try {
-      setStatus("デバイス選択中…");
-      device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices });
+      try { device = await pick(optionalServices); }
+      catch (e) {
+        if (e.name === "NotFoundError" && /cancel/i.test(e.message)) throw e;
+        log(`広い候補リストで失敗 (${e.name}: ${e.message})。最小リストで再試行します`, "l-err");
+        device = await pick(minimalServices);
+      }
       $("devname").textContent = `名前: ${device.name || "(なし)"} / ID: ${device.id}`;
       log(`選択: ${device.name || "(名前なし)"}`);
       device.addEventListener("gattserverdisconnected", onDisconnected);
@@ -140,7 +152,10 @@
       log("GATT 接続成功", "l-rx");
       $("btnDisconnect").disabled = false;
       await discover();
-    } catch (e) { setStatus("未接続"); log("接続エラー: " + e.message, "l-err"); }
+    } catch (e) {
+      setStatus(`エラー: ${e.name}: ${e.message}`, "var(--err)");
+      log(`接続エラー: ${e.name}: ${e.message}`, "l-err");
+    }
   };
 
   $("btnDisconnect").onclick = () => { if (device?.gatt.connected) device.gatt.disconnect(); };
