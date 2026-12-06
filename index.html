@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>HK11 診断ツール <span class="sub">v5</span></h1>
+<h1>HK11 診断ツール <span class="sub">v6</span></h1>
 <div class="sub">Wearfit Pro ウォッチの通信口を調べて、やりとりを記録します</div>
 
 <div id="nobt" class="warnbox" style="display:none;margin-top:12px">
@@ -53,6 +53,13 @@
   <h2>Wearfit 操作(ABプロトコル)</h2>
   <div class="sub">接続後に使えます。送ったコマンドと返事はログに出ます。</div>
   <button class="ab" data-act="time">時刻合わせ(iPhoneの時刻を送る)</button>
+  <div class="sub">確認用: 好きな時刻を送る(送ったあとは上のボタンで正しい時刻に戻してください)</div>
+  <div class="row">
+    <input id="customTime" type="datetime-local" step="1">
+    <button class="ab sec" data-act="timePlus1">1時間進める</button>
+  </div>
+  <button class="ab sec" data-act="timeCustom">指定した時刻を送る</button>
+  <button class="ab sec" data-act="timeTest">テスト：1時間進めた時刻を送る</button>
   <button class="ab sec" data-act="find">ウォッチを探す(振動)</button>
   <button class="ab sec" data-act="battery">バッテリー残量を取得</button>
   <div class="row">
@@ -67,7 +74,7 @@
     <button class="ab sec" data-act="hrOn">心拍を測る</button>
     <button class="ab sec" data-act="hrOff">測定停止</button>
   </div>
-  <input id="notifText" maxlength="12" placeholder="テスト通知の文字(英数字12文字まで)" value="Hello" autocapitalize="off">
+  <input id="notifText" placeholder="テスト通知の文字(日本語OK・約30文字まで)" value="テスト通知です" autocapitalize="off">
   <button class="ab sec" data-act="notify">テスト通知を送る</button>
   <div class="row">
     <input id="qStart" type="time" value="22:00">
@@ -162,7 +169,7 @@
 
   window.addEventListener("error", e => log("スクリプトエラー: " + e.message, "l-err"));
   window.addEventListener("unhandledrejection", e => log("未処理エラー: " + (e.reason && e.reason.message || e.reason), "l-err"));
-  log("診断ツール v5 起動 / " + navigator.userAgent);
+  log("診断ツール v6 起動 / " + navigator.userAgent);
   log("Web Bluetooth: " + (navigator.bluetooth ? "あり" : "なし"));
   if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
 
@@ -339,18 +346,27 @@
     const c = abChar();
     if (!c) { log("送信先(6E400002)が見つかりません。先に接続してください", "l-err"); return; }
     try {
-      for (let i = 0; i < frame.length; i += 20) {
-        const part = frame.slice(i, i + 20);
+      const parts = [frame.slice(0, 20)];
+      for (let i = 20, n = 0; i < frame.length; i += 19, n++) parts.push(new Uint8Array([n, ...frame.slice(i, i + 19)]));
+      for (const part of parts) {
         if (c.properties.writeWithoutResponse) await c.writeValueWithoutResponse(part);
         else await c.writeValueWithResponse(part);
+        await new Promise(r => setTimeout(r, 30));
       }
       log(`TX ${what}: ${toHex(new DataView(frame.buffer))}`, "l-tx");
     } catch (e) { log(`送信エラー(${what}): ${errText(e)}`, "l-err"); }
   }
+  const timeFrame = (d, label) => { const y = d.getFullYear();
+    return [abFrame(0x93, [0x00, y >> 8, y & 0xff, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]), label]; };
   const hm = id => { const [h, m] = $(id).value.split(":").map(Number); return [h || 0, m || 0]; };
   const actions = {
     time: () => { const d = new Date(), y = d.getFullYear();
       return [abFrame(0x93, [0x00, y >> 8, y & 0xff, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]), "時刻合わせ"]; },
+    timePlus1: () => timeFrame(new Date(Date.now() + 3600e3), "時刻(+1時間・確認用)"),
+    timeCustom: () => { const v = $("customTime").value; const d = v ? new Date(v) : new Date();
+      return timeFrame(isNaN(d) ? new Date() : d, "時刻(指定)"); },
+    timeTest: () => { const d = new Date(Date.now() + 3600e3), y = d.getFullYear();
+      return [abFrame(0x93, [0x00, y >> 8, y & 0xff, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]), "時刻テスト(+1時間)"]; },
     find: () => [abFrame(0x71), "ウォッチを探す"],
     battery: () => [abFrame(0x91, [0x01]), "バッテリー要求"],
     h24: () => [abFrame(0x7c, [0x02]), "24時間表示"],
@@ -359,7 +375,8 @@
     raiseOff: () => [abFrame(0x77, [0x00]), "手首点灯OFF"],
     hrOn: () => [abFrame(0x31, [0x01], 0x09), "心拍測定開始"],
     hrOff: () => [abFrame(0x31, [0x00], 0x09), "心拍測定停止"],
-    notify: () => { const t = [...new TextEncoder().encode($("notifText").value || "Hello")].slice(0, 12);
+    notify: () => { let t = [...new TextEncoder().encode($("notifText").value || "Hello")];
+      if (t.length > 96) { t = t.slice(0, 96); while (t.length && (t[t.length - 1] & 0xc0) === 0x80) t.pop(); if (t.length && t[t.length - 1] >= 0xc0) t.pop(); }
       return [abFrame(0x72, [0x03, 0x02, ...t]), "テスト通知"]; },
     quietOn: () => { const [a, b] = hm("qStart"), [c, d] = hm("qEnd"); return [abFrame(0x76, [0x01, a, b, c, d]), "おやすみON"]; },
     quietOff: () => { const [a, b] = hm("qStart"), [c, d] = hm("qEnd"); return [abFrame(0x76, [0x00, a, b, c, d]), "おやすみOFF"]; },
