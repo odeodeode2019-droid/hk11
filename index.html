@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HK11 診断ツール</title>
+<style>
+  :root { --bg:#0f1115; --card:#1a1d24; --line:#2a2f3a; --fg:#e8eaf0; --sub:#9aa3b2; --acc:#4f9cff; --ok:#3ecf8e; --warn:#ffb020; --err:#ff5c5c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system, "Hiragino Sans", sans-serif; padding:12px 12px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size:19px; margin:4px 0 2px; }
+  .sub { color:var(--sub); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin:12px 0; }
+  .card h2 { font-size:15px; margin:0 0 8px; }
+  button { font:inherit; border:0; border-radius:10px; padding:11px 14px; background:var(--acc); color:#fff; font-weight:600; width:100%; margin:4px 0; }
+  button.sec { background:#2b3140; }
+  button:disabled { opacity:.4; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  input, select { font:inherit; width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:#11141a; color:var(--fg); margin:4px 0; }
+  #status { font-weight:600; }
+  .svc { border-top:1px solid var(--line); padding:8px 0; }
+  .svc:first-child { border-top:0; }
+  .uuid { font-family:ui-monospace, Menlo, monospace; font-size:12px; word-break:break-all; }
+  .chr { margin:6px 0 0 10px; padding-left:8px; border-left:2px solid var(--line); }
+  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; background:#2b3140; color:var(--sub); margin-right:4px; }
+  .val { color:var(--ok); font-family:ui-monospace, Menlo, monospace; font-size:12px; word-break:break-all; }
+  #log { font-family:ui-monospace, Menlo, monospace; font-size:11.5px; white-space:pre-wrap; word-break:break-all; max-height:45vh; overflow:auto; background:#0b0d11; border-radius:8px; padding:8px; }
+  .l-rx { color:var(--ok); } .l-tx { color:var(--acc); } .l-err { color:var(--err); } .l-info { color:var(--sub); }
+  .warnbox { background:#2a2110; border:1px solid #5a4210; color:var(--warn); padding:10px; border-radius:10px; font-size:13px; }
+</style>
+</head>
+<body>
+<h1>HK11 診断ツール</h1>
+<div class="sub">Wearfit Pro ウォッチの通信口を調べて、やりとりを記録します</div>
+
+<div id="nobt" class="warnbox" style="display:none;margin-top:12px">
+  このブラウザは Web Bluetooth に対応していません。iPhone では「Bluefy」アプリでこのページを開いてください。
+</div>
+
+<div class="card">
+  <h2>1. 接続</h2>
+  <div class="sub">先に Wearfit Pro アプリを完全終了しておくと、つながりやすくなります。</div>
+  <button id="btnConnect">ウォッチを探して接続</button>
+  <button id="btnDisconnect" class="sec" disabled>切断</button>
+  <div>状態: <span id="status">未接続</span></div>
+  <div class="sub" id="devname"></div>
+</div>
+
+<div class="card">
+  <h2>2. 時刻合わせ(標準方式)</h2>
+  <div class="sub">ウォッチが標準の時刻サービス(Current Time Service)を持っている場合だけ使えます。</div>
+  <button id="btnCts" disabled>iPhone の時刻をウォッチに送る</button>
+</div>
+
+<div class="card">
+  <h2>3. 見つかった通信口</h2>
+  <div id="tree" class="sub">接続すると、ここにサービスと特性の一覧が出ます。</div>
+</div>
+
+<div class="card">
+  <h2>4. 手動送信(実験用)</h2>
+  <select id="selWrite"><option value="">書き込み可能な特性を選択</option></select>
+  <input id="hexIn" placeholder="送るデータ(16進) 例: cd 00 06 12 01 01 00 01 00" autocapitalize="off" autocomplete="off" spellcheck="false">
+  <div class="row">
+    <button id="btnSend" disabled>送信</button>
+    <button id="btnSendNR" class="sec" disabled>応答なし送信</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>5. ログ</h2>
+  <div class="row">
+    <button id="btnCopy" class="sec">ログをコピー</button>
+    <button id="btnClear" class="sec">クリア</button>
+  </div>
+  <div id="log"></div>
+</div>
+
+<script>
+(() => {
+  // 調べる候補サービス。Web Bluetooth は事前に名前を挙げたサービスしか触れないため、広めに列挙する
+  const std16 = [0x1800,0x1801,0x1802,0x1803,0x1804,0x1805,0x1806,0x180a,0x180d,0x180f,0x1810,0x1812,0x1814,0x1816,0x181c,0x181d];
+  const fe16 = []; for (let i = 0xfe00; i <= 0xfeff; i++) fe16.push(i);   // ベンダー割当の16bit
+  const ff16 = []; for (let i = 0xff00; i <= 0xff1f; i++) ff16.push(i);
+  const misc16 = [0xae00,0xae30,0xae3a,0xae40,0xa800,0xd0ff,0xfff0,0x6006,0x7905,0x0001,0x1530];
+  const uuid128 = [
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9d", // Nordic UART
+    "0000fee7-0000-1000-8000-00805f9b34fb",
+    "00010203-0405-0607-0809-0a0b0c0d1910", // Telink OTA 系
+    "00010203-0405-0607-0809-0a0b0c0d1912",
+    "0000d0ff-3c17-d293-8e48-14fe2e4da212",
+    "f000ffc0-0451-4000-b000-000000000000", // TI OAD
+    "8e400001-f315-4f60-9fb8-838830daea50", // Buttonless DFU
+    "0000fe59-0000-1000-8000-00805f9b34fb",
+    "7905f431-b5ce-4e99-a40f-4b1e122d00d0", // ANCS (参考)
+  ];
+  const BLOCKLISTED = new Set([0x1812]); // HID はブラウザ側で禁止
+  const optionalServices = [...std16.filter(u => !BLOCKLISTED.has(u)), ...fe16, ...ff16, ...misc16, ...uuid128];
+
+  const names = {
+    "00001800":"Generic Access","00001801":"Generic Attribute","0000180a":"Device Information",
+    "0000180f":"Battery","00001805":"Current Time","0000180d":"Heart Rate",
+    "6e400001":"Nordic UART","00002a2b":"Current Time","00002a19":"Battery Level",
+    "00002a29":"メーカー名","00002a24":"型番","00002a26":"ファームウェア","00002a27":"ハードウェア","00002a28":"ソフトウェア","00002a25":"シリアル","00002a00":"デバイス名",
+    "6e400002":"UART 送信(TX)","6e400003":"UART 受信(RX)",
+  };
+  const label = u => names[u.slice(0,8)] || "";
+
+  const $ = id => document.getElementById(id);
+  const logEl = $("log");
+  let device = null, server = null;
+  const chars = new Map(); // uuid -> characteristic
+  let ctsChar = null;
+
+  const ts = () => { const d = new Date(); return d.toTimeString().slice(0,8) + "." + String(d.getMilliseconds()).padStart(3,"0"); };
+  function log(msg, cls = "l-info") {
+    const line = document.createElement("div");
+    line.className = cls; line.textContent = `[${ts()}] ${msg}`;
+    logEl.appendChild(line); logEl.scrollTop = logEl.scrollHeight;
+  }
+  const toHex = dv => { const a = []; for (let i = 0; i < dv.byteLength; i++) a.push(dv.getUint8(i).toString(16).padStart(2,"0")); return a.join(" "); };
+  const toAscii = dv => { let s = ""; for (let i = 0; i < dv.byteLength; i++) { const c = dv.getUint8(i); s += (c >= 32 && c < 127) ? String.fromCharCode(c) : "."; } return s; };
+  const parseHex = s => { const h = s.replace(/0x/gi,"").replace(/[^0-9a-f]/gi,""); if (!h || h.length % 2) return null; const b = new Uint8Array(h.length/2); for (let i = 0; i < b.length; i++) b[i] = parseInt(h.substr(i*2,2),16); return b; };
+  const short = u => u.startsWith("0000") && u.endsWith("-0000-1000-8000-00805f9b34fb") ? "0x" + u.slice(4,8) : u;
+  const setStatus = (t, color) => { $("status").textContent = t; $("status").style.color = color || ""; };
+
+  if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
+
+  $("btnConnect").onclick = async () => {
+    try {
+      setStatus("デバイス選択中…");
+      device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices });
+      $("devname").textContent = `名前: ${device.name || "(なし)"} / ID: ${device.id}`;
+      log(`選択: ${device.name || "(名前なし)"}`);
+      device.addEventListener("gattserverdisconnected", onDisconnected);
+      setStatus("接続中…");
+      server = await device.gatt.connect();
+      setStatus("接続済み", "var(--ok)");
+      log("GATT 接続成功", "l-rx");
+      $("btnDisconnect").disabled = false;
+      await discover();
+    } catch (e) { setStatus("未接続"); log("接続エラー: " + e.message, "l-err"); }
+  };
+
+  $("btnDisconnect").onclick = () => { if (device?.gatt.connected) device.gatt.disconnect(); };
+
+  function onDisconnected() {
+    setStatus("切断されました", "var(--warn)"); log("切断", "l-err");
+    $("btnDisconnect").disabled = true; $("btnSend").disabled = true; $("btnSendNR").disabled = true; $("btnCts").disabled = true;
+  }
+
+  async function discover() {
+    chars.clear(); ctsChar = null;
+    const tree = $("tree"); tree.innerHTML = ""; tree.classList.remove("sub");
+    const sel = $("selWrite"); sel.innerHTML = '<option value="">書き込み可能な特性を選択</option>';
+    let services = [];
+    try { services = await server.getPrimaryServices(); }
+    catch (e) { log("サービス一覧の取得に失敗: " + e.message, "l-err"); tree.textContent = "見つかりませんでした(候補リスト外のサービスの可能性)"; return; }
+    log(`サービス ${services.length} 個を発見`);
+    for (const s of services) {
+      const sd = document.createElement("div"); sd.className = "svc";
+      sd.innerHTML = `<div><b>サービス</b> <span class="uuid">${short(s.uuid)}</span> <span class="sub">${label(s.uuid)}</span></div>`;
+      tree.appendChild(sd);
+      log(`SVC ${s.uuid} ${label(s.uuid)}`);
+      let cs = [];
+      try { cs = await s.getCharacteristics(); } catch (e) { log(`  特性取得失敗: ${e.message}`, "l-err"); continue; }
+      for (const c of cs) {
+        const p = c.properties;
+        const props = ["read","write","writeWithoutResponse","notify","indicate"].filter(k => p[k]);
+        chars.set(c.uuid, c);
+        const cd = document.createElement("div"); cd.className = "chr";
+        cd.innerHTML = `<div class="uuid">${short(c.uuid)} <span class="sub">${label(c.uuid)}</span></div><div>${props.map(x=>`<span class="tag">${x}</span>`).join("")}</div><div class="val"></div>`;
+        sd.appendChild(cd);
+        log(`  CHR ${c.uuid} [${props.join(",")}] ${label(c.uuid)}`);
+        const valEl = cd.querySelector(".val");
+        if (p.read) {
+          try { const v = await c.readValue(); valEl.textContent = `${toHex(v)}  "${toAscii(v)}"`; log(`  READ ${short(c.uuid)}: ${toHex(v)} "${toAscii(v)}"`, "l-rx"); }
+          catch (e) { valEl.textContent = "読み取り不可: " + e.message; }
+        }
+        if (p.notify || p.indicate) {
+          try {
+            c.addEventListener("characteristicvaluechanged", ev => log(`RX ${short(c.uuid)}: ${toHex(ev.target.value)}  "${toAscii(ev.target.value)}"`, "l-rx"));
+            await c.startNotifications();
+            log(`  通知購読: ${short(c.uuid)}`);
+          } catch (e) { log(`  通知購読失敗 ${short(c.uuid)}: ${e.message}`, "l-err"); }
+        }
+        if (p.write || p.writeWithoutResponse) {
+          const o = document.createElement("option"); o.value = c.uuid; o.textContent = `${short(c.uuid)} ${label(c.uuid)}`; sel.appendChild(o);
+        }
+        if (c.uuid.startsWith("00002a2b") && (p.write || p.writeWithoutResponse)) ctsChar = c;
+      }
+    }
+    $("btnSend").disabled = false; $("btnSendNR").disabled = false;
+    $("btnCts").disabled = !ctsChar;
+    if (!ctsChar) log("標準の時刻サービスはありません(独自コマンドでの時刻合わせが必要)");
+    log("調査完了。「ログをコピー」で内容を共有できます", "l-rx");
+  }
+
+  // 標準 Current Time Service (0x2A2B) 形式: 年(LE16) 月 日 時 分 秒 曜日(1=月..7=日) 1/256秒 調整理由
+  $("btnCts").onclick = async () => {
+    const d = new Date();
+    const b = new Uint8Array(10);
+    b[0] = d.getFullYear() & 0xff; b[1] = d.getFullYear() >> 8;
+    b[2] = d.getMonth() + 1; b[3] = d.getDate(); b[4] = d.getHours(); b[5] = d.getMinutes(); b[6] = d.getSeconds();
+    b[7] = d.getDay() === 0 ? 7 : d.getDay(); b[8] = 0; b[9] = 1;
+    try { await (ctsChar.properties.write ? ctsChar.writeValueWithResponse(b) : ctsChar.writeValueWithoutResponse(b)); log("TX CTS " + toHex(new DataView(b.buffer)), "l-tx"); }
+    catch (e) { log("時刻送信エラー: " + e.message, "l-err"); }
+  };
+
+  async function send(withResp) {
+    const c = chars.get($("selWrite").value);
+    if (!c) { log("書き込み先を選んでください", "l-err"); return; }
+    const b = parseHex($("hexIn").value);
+    if (!b) { log("16進の形式が正しくありません", "l-err"); return; }
+    try {
+      if (withResp && c.properties.write) await c.writeValueWithResponse(b);
+      else await c.writeValueWithoutResponse(b);
+      log(`TX ${short(c.uuid)}: ${toHex(new DataView(b.buffer))}`, "l-tx");
+    } catch (e) { log("送信エラー: " + e.message, "l-err"); }
+  }
+  $("btnSend").onclick = () => send(true);
+  $("btnSendNR").onclick = () => send(false);
+
+  $("btnCopy").onclick = async () => {
+    const text = [...logEl.children].map(x => x.textContent).join("\n");
+    try { await navigator.clipboard.writeText(text); log("ログをコピーしました"); }
+    catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); log("ログをコピーしました"); }
+  };
+  $("btnClear").onclick = () => { logEl.innerHTML = ""; };
+})();
+</script>
+</body>
+</html>
