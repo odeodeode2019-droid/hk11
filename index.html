@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>HK11 診断ツール <span class="sub">v8</span></h1>
+<h1>HK11 診断ツール <span class="sub">v9</span></h1>
 <div class="sub">Wearfit Pro ウォッチの通信口を調べて、やりとりを記録します</div>
 
 <div id="nobt" class="warnbox" style="display:none;margin-top:12px">
@@ -74,9 +74,16 @@
     <button class="ab sec" data-act="hrOn">心拍を測る</button>
     <button class="ab sec" data-act="hrOff">測定停止</button>
   </div>
-  <input id="notifText" placeholder="テスト通知の文字(日本語OK・約30文字まで)" value="テスト通知です" autocapitalize="off">
+  <input id="notifTitle" placeholder="タイトル(英数字推奨)" value="Taka" autocapitalize="off">
+  <input id="notifText" placeholder="本文(日本語OK・約30文字まで)" value="テスト通知です">
+  <select id="notifType">
+    <option value="3">アイコン: メッセージ</option>
+    <option value="14">アイコン: LINE</option>
+    <option value="1">アイコン: 着信</option>
+    <option value="10">アイコン: WhatsApp</option>
+  </select>
   <select id="notifEnc">
-    <option value="utf8">文字コード: UTF-8</option>
+    <option value="utf8">文字コード: UTF-8(確定)</option>
     <option value="utf16be">文字コード: UTF-16 BE</option>
     <option value="utf16le">文字コード: UTF-16 LE</option>
     <option value="gbk">文字コード: GBK</option>
@@ -176,7 +183,7 @@
 
   window.addEventListener("error", e => log("スクリプトエラー: " + e.message, "l-err"));
   window.addEventListener("unhandledrejection", e => log("未処理エラー: " + (e.reason && e.reason.message || e.reason), "l-err"));
-  log("診断ツール v8 起動 / " + navigator.userAgent);
+  log("診断ツール v9 起動 / " + navigator.userAgent);
   log("Web Bluetooth: " + (navigator.bluetooth ? "あり" : "なし"));
   if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
 
@@ -399,13 +406,14 @@
     raiseOff: () => [abFrame(0x77, [0x00]), "手首点灯OFF"],
     hrOn: () => [abFrame(0x31, [0x01], 0x09), "心拍測定開始"],
     hrOff: () => [abFrame(0x31, [0x00], 0x09), "心拍測定停止"],
-    notify: () => { const txt = $("notifText").value || "Hello", enc = $("notifEnc").value;
+    notify: () => { const ttl = $("notifTitle").value.trim(), body = $("notifText").value || "Hello";
+      const txt = ttl ? `${ttl}:${body}` : body, enc = $("notifEnc").value, type = Number($("notifType").value);
       let t;
       if (enc === "utf8") t = [...new TextEncoder().encode(txt)];
       else if (enc === "gbk" || enc === "sjis") t = legacyEncode(txt, enc === "gbk" ? "g" : "s");
       else { t = []; for (const ch of txt) { const cu = ch.charCodeAt(0); t.push(...(enc === "utf16be" ? [cu >> 8, cu & 0xff] : [cu & 0xff, cu >> 8])); } }
       if (t.length > 96) { t = t.slice(0, 96); if (enc.startsWith("utf16")) { if (t.length % 2) t.pop(); } else if (enc !== "utf8") {} else while (t.length && (t[t.length - 1] & 0xc0) === 0x80) t.pop(); if (enc === "utf8" && t.length && t[t.length - 1] >= 0xc0) t.pop(); }
-      return [abFrame(0x72, [0x03, 0x02, ...t]), `テスト通知(${enc})`]; },
+      return [abFrame(0x72, [type, 0x02, ...t]), `通知(${enc}, type ${type})`]; },
     quietOn: () => { const [a, b] = hm("qStart"), [c, d] = hm("qEnd"); return [abFrame(0x76, [0x01, a, b, c, d]), "おやすみON"]; },
     quietOff: () => { const [a, b] = hm("qStart"), [c, d] = hm("qEnd"); return [abFrame(0x76, [0x00, a, b, c, d]), "おやすみOFF"]; },
   };
