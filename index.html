@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>HK11 診断ツール <span class="sub">v4</span></h1>
+<h1>HK11 診断ツール <span class="sub">v5</span></h1>
 <div class="sub">Wearfit Pro ウォッチの通信口を調べて、やりとりを記録します</div>
 
 <div id="nobt" class="warnbox" style="display:none;margin-top:12px">
@@ -42,6 +42,8 @@
   <h2>1. 接続</h2>
   <div class="sub">先に Wearfit Pro アプリを完全終了しておくと、つながりやすくなります。</div>
   <button id="btnConnect">ウォッチを探して接続</button>
+  <button id="btnReconnect" class="sec">前回のウォッチに再接続</button>
+  <button id="btnConnected" class="sec">iPhoneに接続中のウォッチを探す</button>
   <button id="btnDisconnect" class="sec" disabled>切断</button>
   <div>状態: <span id="status">未接続</span></div>
   <div class="sub" id="devname"></div>
@@ -117,6 +119,9 @@
   const misc16 = [0xae00,0xae30,0xae3a,0xae40,0xa800,0xd0ff,0xfff0,0x6006];
   const uuid128 = [
     "6e400001-b5a3-f393-e0a9-e50e24dcca9d", // Nordic UART
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9e", // HK11 (UART派生)
+    "6e400011-b5a3-f393-e0a9-e50e24dcca9e",
+    "00000000-0000-0000-6473-5f696c666973", // SiFli
     "0000fee7-0000-1000-8000-00805f9b34fb",
     "00010203-0405-0607-0809-0a0b0c0d1910", // Telink OTA 系
     "00010203-0405-0607-0809-0a0b0c0d1912",
@@ -157,7 +162,7 @@
 
   window.addEventListener("error", e => log("スクリプトエラー: " + e.message, "l-err"));
   window.addEventListener("unhandledrejection", e => log("未処理エラー: " + (e.reason && e.reason.message || e.reason), "l-err"));
-  log("診断ツール v4 起動 / " + navigator.userAgent);
+  log("診断ツール v5 起動 / " + navigator.userAgent);
   log("Web Bluetooth: " + (navigator.bluetooth ? "あり" : "なし"));
   if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
 
@@ -189,19 +194,56 @@
         }
       }
       if (!device) throw lastErr;
-      $("devname").textContent = `名前: ${device.name || "(なし)"} / ID: ${device.id}`;
-      log(`選択: ${device.name || "(名前なし)"}`);
-      device.addEventListener("gattserverdisconnected", onDisconnected);
-      setStatus("接続中…");
-      server = await device.gatt.connect();
-      setStatus("接続済み", "var(--ok)");
-      log("GATT 接続成功", "l-rx");
-      $("btnDisconnect").disabled = false;
-      await discover();
+      await connectTo(device);
     } catch (e) {
       setStatus(`エラー: ${errText(e)}`, "var(--err)");
       log(`接続エラー: ${errText(e)}`, "l-err");
     }
+  };
+
+  async function connectTo(dev) {
+    device = dev;
+    $("devname").textContent = `名前: ${device.name || "(なし)"} / ID: ${device.id}`;
+    log(`選択: ${device.name || "(名前なし)"}`);
+    device.removeEventListener("gattserverdisconnected", onDisconnected);
+    device.addEventListener("gattserverdisconnected", onDisconnected);
+    setStatus("接続中…");
+    server = await device.gatt.connect();
+    setStatus("接続済み", "var(--ok)");
+    log("GATT 接続成功", "l-rx");
+    $("btnDisconnect").disabled = false;
+    await discover();
+  }
+  const fail = e => { setStatus(`エラー: ${errText(e)}`, "var(--err)"); log(`接続エラー: ${errText(e)}`, "l-err"); };
+
+  // 以前許可したデバイスに、検索なしで再接続
+  $("btnReconnect").onclick = async () => {
+    log("ボタン押下: 前回のウォッチに再接続");
+    if (!navigator.bluetooth.getDevices) { log("このブラウザは getDevices に未対応です。下のボタンを試してください", "l-err"); return; }
+    try {
+      const list = await navigator.bluetooth.getDevices();
+      log(`記憶済みデバイス ${list.length} 台: ${list.map(d => d.name || d.id).join(", ")}`);
+      const d = list.find(x => /hk11|ultra/i.test(x.name || "")) || list[0];
+      if (!d) { log("記憶済みデバイスがありません", "l-err"); return; }
+      await connectTo(d);
+    } catch (e) { fail(e); }
+  };
+
+  // サービスUUIDで絞り込む。iOSでは、OSが接続中の機器もこの方法なら一覧に出ることがある
+  $("btnConnected").onclick = async () => {
+    log("ボタン押下: 接続中のウォッチをサービス指定で探す");
+    setStatus("デバイス選択中…");
+    try {
+      const d = await navigator.bluetooth.requestDevice({
+        filters: [
+          { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] },
+          { services: ["00000000-0000-0000-6473-5f696c666973"] },
+          { namePrefix: "HK" },
+        ],
+        optionalServices,
+      });
+      await connectTo(d);
+    } catch (e) { fail(e); }
   };
 
   $("btnDisconnect").onclick = () => { if (device?.gatt.connected) device.gatt.disconnect(); };
