@@ -3,441 +3,224 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HK11 診断ツール</title>
+<meta name="robots" content="noindex">
+<title>HK11</title>
 <style>
-  :root { --bg:#0f1115; --card:#1a1d24; --line:#2a2f3a; --fg:#e8eaf0; --sub:#9aa3b2; --acc:#4f9cff; --ok:#3ecf8e; --warn:#ffb020; --err:#ff5c5c; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system, "Hiragino Sans", sans-serif; padding:12px 12px calc(24px + env(safe-area-inset-bottom)); }
-  h1 { font-size:19px; margin:4px 0 2px; }
-  .sub { color:var(--sub); font-size:13px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin:12px 0; }
-  .card h2 { font-size:15px; margin:0 0 8px; }
-  button { font:inherit; border:0; border-radius:10px; padding:11px 14px; background:var(--acc); color:#fff; font-weight:600; width:100%; margin:4px 0; }
-  button.sec { background:#2b3140; }
-  button:disabled { opacity:.4; }
-  .row { display:flex; gap:8px; }
-  .row > * { flex:1; }
-  input, select { font:inherit; width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:#11141a; color:var(--fg); margin:4px 0; }
-  #status { font-weight:600; }
-  .svc { border-top:1px solid var(--line); padding:8px 0; }
-  .svc:first-child { border-top:0; }
-  .uuid { font-family:ui-monospace, Menlo, monospace; font-size:12px; word-break:break-all; }
-  .chr { margin:6px 0 0 10px; padding-left:8px; border-left:2px solid var(--line); }
-  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; background:#2b3140; color:var(--sub); margin-right:4px; }
-  .val { color:var(--ok); font-family:ui-monospace, Menlo, monospace; font-size:12px; word-break:break-all; }
-  #log { font-family:ui-monospace, Menlo, monospace; font-size:11.5px; white-space:pre-wrap; word-break:break-all; max-height:45vh; overflow:auto; background:#0b0d11; border-radius:8px; padding:8px; }
-  .l-rx { color:var(--ok); } .l-tx { color:var(--acc); } .l-err { color:var(--err); } .l-info { color:var(--sub); }
-  .warnbox { background:#2a2110; border:1px solid #5a4210; color:var(--warn); padding:10px; border-radius:10px; font-size:13px; }
+  :root { --bg:#0e1014; --card:#181b22; --line:#262b35; --fg:#eef0f4; --sub:#8e97a6; --acc:#ff8a3d; --ok:#3ecf8e; --err:#ff5c5c; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 -apple-system, "Hiragino Sans", sans-serif; padding:14px 14px calc(30px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; justify-content:space-between; margin:6px 2px 14px; }
+  h1 { font-size:22px; margin:0; letter-spacing:.5px; }
+  .pill { font-size:13px; padding:4px 10px; border-radius:99px; background:#2a2f3a; color:var(--sub); }
+  .pill.on { background:#123d2c; color:var(--ok); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; }
+  .card h2 { font-size:14px; color:var(--sub); font-weight:600; margin:0 0 10px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:14px; width:100%; background:#2a2f3a; color:var(--fg); }
+  button.main { background:var(--acc); color:#1a1006; font-size:17px; }
+  button:disabled { opacity:.35; }
+  button:active { transform:scale(.98); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .big { display:flex; flex-direction:column; align-items:center; gap:4px; padding:16px 8px; }
+  .big .ico { font-size:26px; line-height:1; }
+  .big small { font-size:12px; color:var(--sub); font-weight:500; }
+  .stat { display:flex; gap:10px; }
+  .stat > div { flex:1; background:#11141a; border-radius:12px; padding:10px; text-align:center; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { font-size:12px; color:var(--sub); }
+  input, select { font:inherit; width:100%; padding:12px; border-radius:12px; border:1px solid var(--line); background:#11141a; color:var(--fg); margin-bottom:8px; }
+  .row { display:flex; gap:8px; } .row > * { flex:1; }
+  label.chk { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--sub); margin-top:10px; }
+  label.chk input { width:auto; margin:0; }
+  details summary { cursor:pointer; color:var(--sub); font-size:14px; font-weight:600; }
+  details[open] summary { margin-bottom:10px; }
+  .note { font-size:12px; color:var(--sub); margin:6px 0 0; }
+  #toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#2a2f3a; padding:10px 16px; border-radius:99px; font-size:14px; opacity:0; transition:.25s; pointer-events:none; max-width:90%; text-align:center; }
+  #toast.show { opacity:1; }
+  #log { font-family:ui-monospace, Menlo, monospace; font-size:11px; white-space:pre-wrap; word-break:break-all; max-height:30vh; overflow:auto; background:#0a0c10; border-radius:10px; padding:8px; color:var(--sub); }
 </style>
 </head>
 <body>
-<h1>HK11 診断ツール <span class="sub">v9</span></h1>
-<div class="sub">Wearfit Pro ウォッチの通信口を調べて、やりとりを記録します</div>
+<header>
+  <h1>HK11</h1>
+  <span id="state" class="pill">未接続</span>
+</header>
 
-<div id="nobt" class="warnbox" style="display:none;margin-top:12px">
-  このブラウザは Web Bluetooth に対応していません。iPhone では「Bluefy」アプリでこのページを開いてください。
-</div>
-
-<div class="card">
-  <h2>1. 接続</h2>
-  <div class="sub">先に Wearfit Pro アプリを完全終了しておくと、つながりやすくなります。</div>
-  <button id="btnConnect">ウォッチを探して接続</button>
-  <button id="btnReconnect" class="sec">前回のウォッチに再接続</button>
-  <button id="btnConnected" class="sec">iPhoneに接続中のウォッチを探す</button>
-  <button id="btnDisconnect" class="sec" disabled>切断</button>
-  <div>状態: <span id="status">未接続</span></div>
-  <div class="sub" id="devname"></div>
-</div>
+<div id="nobt" class="card" style="display:none;color:#ffb020">このブラウザはBluetoothに対応していません。iPhoneでは「Bluefy」で開いてください。</div>
 
 <div class="card">
-  <h2>Wearfit 操作(ABプロトコル)</h2>
-  <div class="sub">接続後に使えます。送ったコマンドと返事はログに出ます。</div>
-  <button class="ab" data-act="time">時刻合わせ(iPhoneの時刻を送る)</button>
-  <div class="sub">確認用: 好きな時刻を送る(送ったあとは上のボタンで正しい時刻に戻してください)</div>
-  <div class="row">
-    <input id="customTime" type="datetime-local" step="1">
-    <button class="ab sec" data-act="timePlus1">1時間進める</button>
-  </div>
-  <button class="ab sec" data-act="timeCustom">指定した時刻を送る</button>
-  <button class="ab sec" data-act="timeTest">テスト：1時間進めた時刻を送る</button>
-  <button class="ab sec" data-act="find">ウォッチを探す(振動)</button>
-  <button class="ab sec" data-act="battery">バッテリー残量を取得</button>
-  <div class="row">
-    <button class="ab sec" data-act="h24">24時間表示</button>
-    <button class="ab sec" data-act="h12">12時間表示</button>
-  </div>
-  <div class="row">
-    <button class="ab sec" data-act="raiseOn">手首を上げて点灯 ON</button>
-    <button class="ab sec" data-act="raiseOff">OFF</button>
-  </div>
-  <div class="row">
-    <button class="ab sec" data-act="hrOn">心拍を測る</button>
-    <button class="ab sec" data-act="hrOff">測定停止</button>
-  </div>
-  <input id="notifTitle" placeholder="タイトル(英数字推奨)" value="Taka" autocapitalize="off">
-  <input id="notifText" placeholder="本文(日本語OK・約30文字まで)" value="テスト通知です">
-  <select id="notifType">
-    <option value="3">アイコン: メッセージ</option>
-    <option value="14">アイコン: LINE</option>
-    <option value="1">アイコン: 着信</option>
-    <option value="10">アイコン: WhatsApp</option>
-  </select>
-  <select id="notifEnc">
-    <option value="utf8">文字コード: UTF-8(確定)</option>
-    <option value="utf16be">文字コード: UTF-16 BE</option>
-    <option value="utf16le">文字コード: UTF-16 LE</option>
-    <option value="gbk">文字コード: GBK</option>
-    <option value="sjis">文字コード: Shift_JIS</option>
-  </select>
-  <button class="ab sec" data-act="notify">テスト通知を送る</button>
-  <div class="row">
-    <input id="qStart" type="time" value="22:00">
-    <input id="qEnd" type="time" value="07:00">
-  </div>
-  <div class="row">
-    <button class="ab sec" data-act="quietOn">おやすみモード ON</button>
-    <button class="ab sec" data-act="quietOff">OFF</button>
-  </div>
-  <div class="sub" id="abInfo"></div>
-</div>
-
-<div class="card">
-  <h2>2. 時刻合わせ(標準方式)</h2>
-  <div class="sub">ウォッチが標準の時刻サービス(Current Time Service)を持っている場合だけ使えます。</div>
-  <button id="btnCts" disabled>iPhone の時刻をウォッチに送る</button>
-</div>
-
-<div class="card">
-  <h2>3. 見つかった通信口</h2>
-  <div id="tree" class="sub">接続すると、ここにサービスと特性の一覧が出ます。</div>
-</div>
-
-<div class="card">
-  <h2>4. 手動送信(実験用)</h2>
-  <select id="selWrite"><option value="">書き込み可能な特性を選択</option></select>
-  <input id="hexIn" placeholder="送るデータ(16進) 例: cd 00 06 12 01 01 00 01 00" autocapitalize="off" autocomplete="off" spellcheck="false">
-  <div class="row">
-    <button id="btnSend" disabled>送信</button>
-    <button id="btnSendNR" class="sec" disabled>応答なし送信</button>
+  <button id="btnConnect" class="main">ウォッチに接続</button>
+  <label class="chk"><input type="checkbox" id="autoTime" checked> 接続したら自動で時刻合わせ</label>
+  <div class="stat" style="margin-top:12px">
+    <div><b id="vBatt">--</b><span>バッテリー</span></div>
+    <div><b id="vHr">--</b><span>心拍</span></div>
   </div>
 </div>
 
 <div class="card">
-  <h2>5. ログ</h2>
-  <div class="row">
-    <button id="btnCopy" class="sec">ログをコピー</button>
-    <button id="btnClear" class="sec">クリア</button>
+  <h2>よく使う</h2>
+  <div class="grid">
+    <button class="big act" data-act="time" disabled><span class="ico">🕒</span>時刻合わせ</button>
+    <button class="big act" data-act="find" disabled><span class="ico">📳</span>ウォッチを探す</button>
+    <button class="big act" data-act="battery" disabled><span class="ico">🔋</span>残量を更新</button>
+    <button class="big act" data-act="hr" disabled><span class="ico">❤️</span>心拍を測る<small>約30秒</small></button>
   </div>
-  <div id="log"></div>
 </div>
+
+<div class="card">
+  <h2>メモを送る(ウォッチに通知として表示)</h2>
+  <input id="nTitle" placeholder="タイトル(英数字)" value="Memo" autocapitalize="off">
+  <input id="nBody" placeholder="本文(日本語OK・30文字くらいまで)">
+  <div class="row">
+    <select id="nType">
+      <option value="3">💬 メッセージ</option>
+      <option value="14">🟩 LINE</option>
+      <option value="1">📞 着信</option>
+      <option value="4">✉️ メール</option>
+      <option value="5">📅 カレンダー</option>
+    </select>
+    <button class="act" data-act="notify" disabled style="flex:.6">送信</button>
+  </div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>その他の設定(動作未確認)</summary>
+    <div class="row" style="margin-bottom:8px">
+      <button class="act" data-act="h24" disabled>24時間表示</button>
+      <button class="act" data-act="h12" disabled>12時間表示</button>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <button class="act" data-act="raiseOn" disabled>手首で点灯ON</button>
+      <button class="act" data-act="raiseOff" disabled>OFF</button>
+    </div>
+    <div class="row"><input id="qS" type="time" value="22:00"><input id="qE" type="time" value="07:00"></div>
+    <div class="row">
+      <button class="act" data-act="quietOn" disabled>おやすみON</button>
+      <button class="act" data-act="quietOff" disabled>OFF</button>
+    </div>
+    <p class="note">効いたかどうか教えてもらえれば「よく使う」側に移します。</p>
+  </details>
+</div>
+
+<div class="card">
+  <details>
+    <summary>ログ</summary>
+    <div id="log"></div>
+    <p class="note"><a href="diag.html" style="color:var(--acc)">診断ツールを開く</a></p>
+  </details>
+</div>
+
+<div id="toast"></div>
 
 <script>
 (() => {
-  // 調べる候補サービス。Web Bluetooth は事前に名前を挙げたサービスしか触れないため、広めに列挙する
-  const std16 = [0x1800,0x1801,0x1802,0x1803,0x1804,0x1805,0x1806,0x180a,0x180d,0x180f,0x1810,0x1812,0x1814,0x1816,0x181c,0x181d];
-  const fe16 = []; for (let i = 0xfe00; i <= 0xfeff; i++) fe16.push(i);   // ベンダー割当の16bit
-  const ff16 = []; for (let i = 0xff00; i <= 0xff1f; i++) ff16.push(i);
-  const misc16 = [0xae00,0xae30,0xae3a,0xae40,0xa800,0xd0ff,0xfff0,0x6006];
-  const uuid128 = [
-    "6e400001-b5a3-f393-e0a9-e50e24dcca9d", // Nordic UART
-    "6e400001-b5a3-f393-e0a9-e50e24dcca9e", // HK11 (UART派生)
-    "6e400011-b5a3-f393-e0a9-e50e24dcca9e",
-    "00000000-0000-0000-6473-5f696c666973", // SiFli
-    "0000fee7-0000-1000-8000-00805f9b34fb",
-    "00010203-0405-0607-0809-0a0b0c0d1910", // Telink OTA 系
-    "00010203-0405-0607-0809-0a0b0c0d1912",
-    "0000d0ff-3c17-d293-8e48-14fe2e4da212",
-    "8e400001-f315-4f60-9fb8-838830daea50", // Buttonless DFU
-    "0000fe59-0000-1000-8000-00805f9b34fb",
-  ];
-  const BLOCKLISTED = new Set([0x1812]); // HID はブラウザ側で禁止
-  const full = u => typeof u === "number" ? `0000${u.toString(16).padStart(4,"0")}-0000-1000-8000-00805f9b34fb` : u.toLowerCase();
-  const optionalServices = [...std16.filter(u => !BLOCKLISTED.has(u)), ...fe16, ...ff16, ...misc16, ...uuid128].map(full);
-
-  const names = {
-    "00001800":"Generic Access","00001801":"Generic Attribute","0000180a":"Device Information",
-    "0000180f":"Battery","00001805":"Current Time","0000180d":"Heart Rate",
-    "6e400001":"Nordic UART","00002a2b":"Current Time","00002a19":"Battery Level",
-    "00002a29":"メーカー名","00002a24":"型番","00002a26":"ファームウェア","00002a27":"ハードウェア","00002a28":"ソフトウェア","00002a25":"シリアル","00002a00":"デバイス名",
-    "6e400002":"UART 送信(TX)","6e400003":"UART 受信(RX)",
-  };
-  const label = u => names[u.slice(0,8)] || "";
-
   const $ = id => document.getElementById(id);
-  const logEl = $("log");
-  let device = null, server = null;
-  const chars = new Map(); // uuid -> characteristic
-  let ctsChar = null;
+  const SVC_UART = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+  const SVC_SIFLI = "00000000-0000-0000-6473-5f696c666973";
+  const CHR_TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+  const CHR_RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+  let device = null, tx = null;
 
-  const ts = () => { const d = new Date(); return d.toTimeString().slice(0,8) + "." + String(d.getMilliseconds()).padStart(3,"0"); };
-  function log(msg, cls = "l-info") {
-    const line = document.createElement("div");
-    line.className = cls; line.textContent = `[${ts()}] ${msg}`;
-    logEl.appendChild(line); logEl.scrollTop = logEl.scrollHeight;
+  // ---- 小物 ----
+  const toHex = a => [...a].map(x => x.toString(16).padStart(2, "0")).join(" ");
+  const errText = e => { if (e == null) return String(e); if (typeof e === "string") return e;
+    let t = (e.name || "") + (e.message ? ": " + e.message : ""); if (!t) { try { t = JSON.stringify(e); } catch {} }
+    return (!t || t === "{}") ? String(e) : t; };
+  function log(m) { const d = new Date().toTimeString().slice(0, 8); const el = $("log"); el.textContent += `[${d}] ${m}\n`; el.scrollTop = el.scrollHeight; }
+  let toastTimer;
+  function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200); }
+  const store = { get(k, d) { try { const v = localStorage.getItem("hk11." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem("hk11." + k, JSON.stringify(v)); } catch {} } };
+
+  function setConnected(on) {
+    $("state").textContent = on ? "接続中" : "未接続";
+    $("state").classList.toggle("on", on);
+    $("btnConnect").textContent = on ? "切断する" : "ウォッチに接続";
+    document.querySelectorAll("button.act").forEach(b => b.disabled = !on);
   }
-  const toHex = dv => { const a = []; for (let i = 0; i < dv.byteLength; i++) a.push(dv.getUint8(i).toString(16).padStart(2,"0")); return a.join(" "); };
-  const toAscii = dv => { let s = ""; for (let i = 0; i < dv.byteLength; i++) { const c = dv.getUint8(i); s += (c >= 32 && c < 127) ? String.fromCharCode(c) : "."; } return s; };
-  const parseHex = s => { const h = s.replace(/0x/gi,"").replace(/[^0-9a-f]/gi,""); if (!h || h.length % 2) return null; const b = new Uint8Array(h.length/2); for (let i = 0; i < b.length; i++) b[i] = parseInt(h.substr(i*2,2),16); return b; };
-  const short = u => u.startsWith("0000") && u.endsWith("-0000-1000-8000-00805f9b34fb") ? "0x" + u.slice(4,8) : u;
-  const setStatus = (t, color) => { $("status").textContent = t; $("status").style.color = color || ""; };
 
-  window.addEventListener("error", e => log("スクリプトエラー: " + e.message, "l-err"));
-  window.addEventListener("unhandledrejection", e => log("未処理エラー: " + (e.reason && e.reason.message || e.reason), "l-err"));
-  log("診断ツール v9 起動 / " + navigator.userAgent);
-  log("Web Bluetooth: " + (navigator.bluetooth ? "あり" : "なし"));
-  if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
-
-  const minimalServices = [0x1800,0x1801,0x180a,0x180f,0x1805,0x180d,0xfee7,0xff00,0xfff0,"6e400001-b5a3-f393-e0a9-e50e24dcca9d"].map(full);
-  const errText = e => {
-    if (e == null) return String(e);
-    if (typeof e === "string") return e;
-    let t = (e.name || "") + (e.message ? ": " + e.message : "");
-    if (!t) { try { t = JSON.stringify(e); } catch {} }
-    if (!t || t === "{}") t = String(e);
-    return t;
-  };
-  async function pick(list) {
-    const opts = { acceptAllDevices: true };
-    if (list) opts.optionalServices = list;
-    return navigator.bluetooth.requestDevice(opts);
-  }
-  $("btnConnect").onclick = async () => {
-    log("ボタン押下: 機器を探します");
-    setStatus("デバイス選択中…");
+  // ---- ABプロトコル ----
+  // AB 00 LEN FF CMD SUB payload  / 20バイト超は [連番]+19バイトで分割
+  const frame = (cmd, p = [], sub = 0x80) => { const b = [0xff, cmd, sub, ...p]; return new Uint8Array([0xab, b.length >> 8, b.length & 0xff, ...b]); };
+  async function send(f, label) {
+    if (!tx) { toast("未接続です"); return false; }
+    const parts = [f.slice(0, 20)];
+    for (let i = 20, n = 0; i < f.length; i += 19, n++) parts.push(new Uint8Array([n, ...f.slice(i, i + 19)]));
     try {
-      const tries = [["広い候補", optionalServices], ["最小候補", minimalServices], ["候補なし", null]];
-      let lastErr = null; device = null;
-      for (const [nm, list] of tries) {
-        try { log(`試行: ${nm} (${list ? list.length : 0}件)`); device = await pick(list); break; }
-        catch (e) {
-          lastErr = e; log(`  失敗: ${errText(e)}`, "l-err");
-          if (/cancel/i.test(errText(e))) break;
-        }
-      }
-      if (!device) throw lastErr;
-      await connectTo(device);
-    } catch (e) {
-      setStatus(`エラー: ${errText(e)}`, "var(--err)");
-      log(`接続エラー: ${errText(e)}`, "l-err");
-    }
-  };
-
-  async function connectTo(dev) {
-    device = dev;
-    $("devname").textContent = `名前: ${device.name || "(なし)"} / ID: ${device.id}`;
-    log(`選択: ${device.name || "(名前なし)"}`);
-    device.removeEventListener("gattserverdisconnected", onDisconnected);
-    device.addEventListener("gattserverdisconnected", onDisconnected);
-    setStatus("接続中…");
-    server = await device.gatt.connect();
-    setStatus("接続済み", "var(--ok)");
-    log("GATT 接続成功", "l-rx");
-    $("btnDisconnect").disabled = false;
-    await discover();
+      for (const p of parts) { await (tx.properties.writeWithoutResponse ? tx.writeValueWithoutResponse(p) : tx.writeValueWithResponse(p)); await new Promise(r => setTimeout(r, 30)); }
+      log(`TX ${label}: ${toHex(f)}`); return true;
+    } catch (e) { log(`送信エラー ${label}: ${errText(e)}`); toast("送信できませんでした"); return false; }
   }
-  const fail = e => { setStatus(`エラー: ${errText(e)}`, "var(--err)"); log(`接続エラー: ${errText(e)}`, "l-err"); };
+  const timeFrame = (d = new Date()) => { const y = d.getFullYear(); return frame(0x93, [0, y >> 8, y & 0xff, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]); };
+  const hm = id => $(id).value.split(":").map(Number);
 
-  // 以前許可したデバイスに、検索なしで再接続
-  $("btnReconnect").onclick = async () => {
-    log("ボタン押下: 前回のウォッチに再接続");
-    if (!navigator.bluetooth.getDevices) { log("このブラウザは getDevices に未対応です。下のボタンを試してください", "l-err"); return; }
-    try {
-      const list = await navigator.bluetooth.getDevices();
-      log(`記憶済みデバイス ${list.length} 台: ${list.map(d => d.name || d.id).join(", ")}`);
-      const d = list.find(x => /hk11|ultra/i.test(x.name || "")) || list[0];
-      if (!d) { log("記憶済みデバイスがありません", "l-err"); return; }
-      await connectTo(d);
-    } catch (e) { fail(e); }
-  };
-
-  // サービスUUIDで絞り込む。iOSでは、OSが接続中の機器もこの方法なら一覧に出ることがある
-  $("btnConnected").onclick = async () => {
-    log("ボタン押下: 接続中のウォッチをサービス指定で探す");
-    setStatus("デバイス選択中…");
-    try {
-      const d = await navigator.bluetooth.requestDevice({
-        filters: [
-          { services: ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"] },
-          { services: ["00000000-0000-0000-6473-5f696c666973"] },
-          { namePrefix: "HK" },
-        ],
-        optionalServices,
-      });
-      await connectTo(d);
-    } catch (e) { fail(e); }
-  };
-
-  $("btnDisconnect").onclick = () => { if (device?.gatt.connected) device.gatt.disconnect(); };
-
-  function onDisconnected() {
-    setStatus("切断されました", "var(--warn)"); log("切断", "l-err");
-    $("btnDisconnect").disabled = true; $("btnSend").disabled = true; $("btnSendNR").disabled = true; $("btnCts").disabled = true;
-  }
-
-  async function discover() {
-    chars.clear(); ctsChar = null;
-    const tree = $("tree"); tree.innerHTML = ""; tree.classList.remove("sub");
-    const sel = $("selWrite"); sel.innerHTML = '<option value="">書き込み可能な特性を選択</option>';
-    let services = [];
-    try { services = await server.getPrimaryServices(); }
-    catch (e) { log("サービス一覧の取得に失敗: " + e.message, "l-err"); tree.textContent = "見つかりませんでした(候補リスト外のサービスの可能性)"; return; }
-    log(`サービス ${services.length} 個を発見`);
-    for (const s of services) {
-      const sd = document.createElement("div"); sd.className = "svc";
-      sd.innerHTML = `<div><b>サービス</b> <span class="uuid">${short(s.uuid)}</span> <span class="sub">${label(s.uuid)}</span></div>`;
-      tree.appendChild(sd);
-      log(`SVC ${s.uuid} ${label(s.uuid)}`);
-      let cs = [];
-      try { cs = await s.getCharacteristics(); } catch (e) { log(`  特性取得失敗: ${e.message}`, "l-err"); continue; }
-      for (const c of cs) {
-        const p = c.properties;
-        const props = ["read","write","writeWithoutResponse","notify","indicate"].filter(k => p[k]);
-        chars.set(c.uuid, c);
-        const cd = document.createElement("div"); cd.className = "chr";
-        cd.innerHTML = `<div class="uuid">${short(c.uuid)} <span class="sub">${label(c.uuid)}</span></div><div>${props.map(x=>`<span class="tag">${x}</span>`).join("")}</div><div class="val"></div>`;
-        sd.appendChild(cd);
-        log(`  CHR ${c.uuid} [${props.join(",")}] ${label(c.uuid)}`);
-        const valEl = cd.querySelector(".val");
-        if (p.read) {
-          try { const v = await c.readValue(); valEl.textContent = `${toHex(v)}  "${toAscii(v)}"`; log(`  READ ${short(c.uuid)}: ${toHex(v)} "${toAscii(v)}"`, "l-rx"); }
-          catch (e) { valEl.textContent = "読み取り不可: " + e.message; }
-        }
-        if (p.notify || p.indicate) {
-          try {
-            c.addEventListener("characteristicvaluechanged", ev => { const v = ev.target.value; const d = abDecode(v); log(`RX ${short(c.uuid)}: ${toHex(v)}${d ? "  → " + d : "  \"" + toAscii(v) + "\""}`, "l-rx"); });
-            await c.startNotifications();
-            log(`  通知購読: ${short(c.uuid)}`);
-          } catch (e) { log(`  通知購読失敗 ${short(c.uuid)}: ${e.message}`, "l-err"); }
-        }
-        if (p.write || p.writeWithoutResponse) {
-          const o = document.createElement("option"); o.value = c.uuid; o.textContent = `${short(c.uuid)} ${label(c.uuid)}`; sel.appendChild(o);
-        }
-        if (c.uuid.startsWith("00002a2b") && (p.write || p.writeWithoutResponse)) ctsChar = c;
-      }
-    }
-    $("btnSend").disabled = false; $("btnSendNR").disabled = false;
-    $("btnCts").disabled = !ctsChar;
-    if (!ctsChar) log("標準の時刻サービスはありません(独自コマンドでの時刻合わせが必要)");
-    log("調査完了。「ログをコピー」で内容を共有できます", "l-rx");
-  }
-
-  // 標準 Current Time Service (0x2A2B) 形式: 年(LE16) 月 日 時 分 秒 曜日(1=月..7=日) 1/256秒 調整理由
-  $("btnCts").onclick = async () => {
-    const d = new Date();
-    const b = new Uint8Array(10);
-    b[0] = d.getFullYear() & 0xff; b[1] = d.getFullYear() >> 8;
-    b[2] = d.getMonth() + 1; b[3] = d.getDate(); b[4] = d.getHours(); b[5] = d.getMinutes(); b[6] = d.getSeconds();
-    b[7] = d.getDay() === 0 ? 7 : d.getDay(); b[8] = 0; b[9] = 1;
-    try { await (ctsChar.properties.write ? ctsChar.writeValueWithResponse(b) : ctsChar.writeValueWithoutResponse(b)); log("TX CTS " + toHex(new DataView(b.buffer)), "l-tx"); }
-    catch (e) { log("時刻送信エラー: " + e.message, "l-err"); }
-  };
-
-  async function send(withResp) {
-    const c = chars.get($("selWrite").value);
-    if (!c) { log("書き込み先を選んでください", "l-err"); return; }
-    const b = parseHex($("hexIn").value);
-    if (!b) { log("16進の形式が正しくありません", "l-err"); return; }
-    try {
-      if (withResp && c.properties.write) await c.writeValueWithResponse(b);
-      else await c.writeValueWithoutResponse(b);
-      log(`TX ${short(c.uuid)}: ${toHex(new DataView(b.buffer))}`, "l-tx");
-    } catch (e) { log("送信エラー: " + e.message, "l-err"); }
-  }
-  $("btnSend").onclick = () => send(true);
-  $("btnSendNR").onclick = () => send(false);
-
-
-
-  // Shift_JIS / GBK 変換表(JIS第1・第2水準ほか約7000字)
-  const LEGACY={"c": "¢£¥§¨¬°±´¶×÷ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψωЁАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяё‐―‖‘’“”†‡‥…‰′″※‾℃Å←↑→↓⇒⇔∀∂∃∇∈∋−√∝∞∠∧∨∩∪∫∬∴∵∽≒≠≡≦≧≪≫⊂⊃⊆⊇⊥⌒─━│┃┌┏┐┓└┗┘┛├┝┠┣┤┥┨┫┬┯┰┳┴┷┸┻┼┿╂╋■□▲△▼▽◆◇○◎●◯★☆♀♂♪♭♯　、。〃々〆〇〈〉《》「」『』【】〒〓〔〕〜ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞただちぢっつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろゎわゐゑをん゛゜ゝゞァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャヤュユョヨラリルレロヮワヰヱヲンヴヵヶ・ーヽヾ一丁七万丈三上下不与丐丑且丕世丗丘丙丞両並个中丱串丶丸丹主丼丿乂乃久之乍乎乏乕乖乗乘乙九乞也乢乱乳乾亀亂亅了予争亊事二于云互五井亘亙些亜亞亟亠亡亢交亥亦亨享京亭亮亰亳亶人什仁仂仄仆仇今介仍从仏仔仕他仗付仙仝仞仟代令以仭仮仰仲件价任企伉伊伍伎伏伐休会伜伝伯估伴伶伸伺似伽佃但佇位低住佐佑体何佗余佚佛作佝佞佩佯佰佳併佶佻佼使侃來侈例侍侏侑侖侘供依侠価侫侭侮侯侵侶便係促俄俊俎俐俑俔俗俘俚俛保俟信俣俤俥修俯俳俵俶俸俺俾倅倆倉個倍倏們倒倔倖候倚借倡倣値倥倦倨倩倪倫倬倭倶倹偃假偈偉偏偐偕偖做停健偬偲側偵偶偸偽傀傅傍傑傘備傚催傭傲傳傴債傷傾僂僅僉僊働像僑僕僖僚僞僣僥僧僭僮僵價僻儀儁儂億儉儒儔儕儖儘儚償儡優儲儷儺儻儼儿兀允元兄充兆兇先光克兌免兎児兒兔党兜兢入全兩兪八公六兮共兵其具典兼冀冂内円冉冊册再冏冐冑冒冓冕冖冗写冠冢冤冥冦冨冩冪冫冬冰冱冲决冴况冶冷冽凄凅准凉凋凌凍凖凛凜凝几凡処凧凩凪凭凰凱凵凶凸凹出函凾刀刃刄分切刈刊刋刎刑刔列初判別刧利刪刮到刳制刷券刹刺刻剃剄則削剋剌前剏剔剖剛剞剣剤剥剩剪副剰剱割剳剴創剽剿劃劇劈劉劍劑劒劔力功加劣助努劫劬劭励労劵効劼劾勁勃勅勇勉勍勒動勗勘務勝勞募勠勢勣勤勦勧勲勳勵勸勹勺勾勿匁匂包匆匈匍匏匐匕化北匙匚匝匠匡匣匪匯匱匳匸匹区医匿區十千卅卆升午卉半卍卑卒卓協南単博卜卞占卦卩卮卯印危即却卵卷卸卻卿厂厄厖厘厚原厠厥厦厨厩厭厮厰厳厶去参參又叉及友双反収叔取受叙叛叟叡叢口古句叨叩只叫召叭叮可台叱史右叶号司叺吁吃各合吉吊吋同名后吏吐向君吝吟吠否吩含听吭吮吶吸吹吻吼吽吾呀呂呆呈呉告呎呑呟周呪呰呱味呵呶呷呻呼命咀咄咆咋和咎咏咐咒咢咤咥咨咫咬咯咲咳咸咼咽咾哀品哂哄哇哈哉哘員哢哥哦哨哩哭哮哲哺哽唄唆唇唏唐唔唖售唯唱唳唸唹唾啀啄啅商啌問啓啖啗啜啝啣啻啼啾喀喃善喇喉喊喋喘喙喚喜喝喞喟喧喨喩喪喫喬單喰営嗄嗅嗇嗔嗚嗜嗟嗣嗤嗷嗹嗽嗾嘆嘉嘔嘖嘗嘘嘛嘩嘯嘱嘲嘴嘶嘸噂噌噎噐噛噤器噪噫噬噴噸噺嚀嚆嚇嚊嚏嚔嚠嚢嚥嚮嚴嚶嚼囀囁囂囃囈囎囑囓囗囘囚四回因団囮困囲図囹固国囿圀圃圄圈圉國圍圏園圓圖團圜土圦圧在圭地圷圸圻址坂均坊坎坏坐坑坡坤坦坩坪坿垂垈垉型垓垠垢垣垤垪垰垳埀埃埆埋城埒埓埔埖埜域埠埣埴執培基埼堀堂堅堆堊堋堕堙堝堡堤堪堯堰報場堵堺堽塀塁塊塋塑塒塔塗塘塙塚塞塢塩填塰塲塵塹塾境墅墓増墜墟墨墫墮墳墸墹墺墻墾壁壅壇壊壌壑壓壕壗壘壙壜壞壟壤壥士壬壮壯声壱売壷壹壺壻壼壽夂変夊夏夐夕外夘夙多夛夜夢夥大天太夫夬夭央失夲夷夸夾奄奇奈奉奎奏奐契奔奕套奘奚奠奢奥奧奨奩奪奬奮女奴奸好妁如妃妄妊妍妓妖妙妛妝妣妥妨妬妲妹妻妾姆姉始姐姑姓委姙姚姜姥姦姨姪姫姶姻姿威娃娉娑娘娚娜娟娠娥娩娯娵娶娼婀婁婆婉婚婢婦婪婬婿媒媚媛媼媽媾嫁嫂嫉嫋嫌嫐嫖嫗嫡嫣嫦嫩嫺嫻嬉嬋嬌嬖嬢嬪嬬嬰嬲嬶嬾孀孃孅子孑孔孕字存孚孛孜孝孟季孤孥学孩孫孰孱孳孵學孺宀它宅宇守安宋完宍宏宕宗官宙定宛宜宝実客宣室宥宦宮宰害宴宵家宸容宿寂寃寄寅密寇寉富寐寒寓寔寛寝寞察寡寢寤寥實寧寨審寫寮寰寳寵寶寸寺対寿封専射尅将將專尉尊尋對導小少尓尖尚尠尢尤尨尭就尸尹尺尻尼尽尾尿局屁居屆屈届屋屍屎屏屐屑屓展属屠屡層履屬屮屯山屶屹岌岐岑岔岡岨岩岫岬岱岳岶岷岸岻岼岾峅峇峙峠峡峨峩峪峭峯峰島峺峻峽崇崋崎崑崔崕崖崗崘崙崚崛崟崢崩嵋嵌嵎嵐嵒嵜嵩嵬嵯嵳嵶嶂嶄嶇嶋嶌嶐嶝嶢嶬嶮嶷嶺嶼嶽巉巌巍巒巓巖巛川州巡巣工左巧巨巫差己已巳巴巵巷巻巽巾市布帆帋希帑帖帙帚帛帝帥師席帯帰帳帶帷常帽幀幃幄幅幇幌幎幔幕幗幟幡幢幣幤干平年幵并幸幹幺幻幼幽幾广庁広庄庇床序底庖店庚府庠度座庫庭庵庶康庸廁廂廃廈廉廊廏廐廓廖廚廛廝廟廠廡廢廣廨廩廬廰廱廳廴延廷廸建廻廼廾廿弁弃弄弉弊弋弌弍式弐弑弓弔引弖弗弘弛弟弥弦弧弩弭弯弱張強弸弼弾彁彈彊彌彎彑当彖彗彙彜彝彡形彦彩彪彫彬彭彰影彳彷役彼彿往征徂徃径待徇很徊律後徐徑徒従得徘徙從徠御徨復循徭微徳徴徹徼徽心必忌忍忖志忘忙応忝忠忤快忰忱念忸忻忽忿怎怏怐怒怕怖怙怛怜思怠怡急怦性怨怩怪怫怯怱怺恁恂恃恆恊恋恍恐恒恕恙恚恟恠恢恣恤恥恨恩恪恫恬恭息恰恵恷悁悃悄悉悋悌悍悒悔悖悗悚悛悟悠患悦悧悩悪悲悳悴悵悶悸悼悽情惆惇惑惓惘惚惜惟惠惡惣惧惨惰惱想惴惶惷惹惺惻愀愁愃愆愈愉愍愎意愕愚愛感愡愧愨愬愴愼愽愾愿慂慄慇慈慊態慌慍慎慓慕慘慙慚慝慟慢慣慥慧慨慫慮慯慰慱慳慴慵慶慷慾憂憇憊憎憐憑憔憖憙憚憤憧憩憫憬憮憲憶憺憾懃懆懇懈應懊懋懌懍懐懣懦懲懴懶懷懸懺懼懽懾懿戀戈戉戊戌戍戎成我戒戔或戚戛戝戞戟戡戦截戮戯戰戲戳戴戸戻房所扁扇扈扉手才扎打払托扛扞扠扣扨扮扱扶批扼找承技抂抃抄抉把抑抒抓抔投抖抗折抛抜択披抬抱抵抹抻押抽拂担拆拇拈拉拊拌拍拏拐拑拒拓拔拗拘拙招拜拝拠拡括拭拮拯拱拳拵拶拷拾拿持挂指挈按挌挑挙挟挧挨挫振挺挽挾挿捉捌捍捏捐捕捗捜捧捨捩捫据捲捶捷捺捻掀掃授掉掌掎掏排掖掘掛掟掠採探掣接控推掩措掫掬掲掴掵掻掾揀揃揄揆揉描提插揖揚換握揣揩揮援揶揺搆損搏搓搖搗搜搦搨搬搭搴搶携搾摂摎摘摧摩摯摶摸摺撃撈撒撓撕撚撞撤撥撩撫播撮撰撲撹撻撼擁擂擅擇操擒擔擘據擠擡擢擣擦擧擬擯擱擲擴擶擺擽擾攀攅攘攜攝攣攤攪攫攬支攴攵收攷攸改攻放政故效敍敏救敕敖敗敘教敝敞敢散敦敬数敲整敵敷數斂斃文斈斉斌斎斐斑斗料斛斜斟斡斤斥斧斫斬断斯新斷方於施旁旃旄旅旆旋旌族旒旗旙旛无旡既日旦旧旨早旬旭旱旺旻昂昃昆昇昊昌明昏易昔昜星映春昧昨昭是昴昵昶昼昿晁時晃晄晉晋晏晒晝晞晟晢晤晦晧晨晩普景晰晴晶智暁暃暄暇暈暉暎暑暖暗暘暝暢暦暫暮暴暸暹暼暾曁曄曇曉曖曙曚曜曝曠曦曩曰曲曳更曵曷書曹曼曽曾替最會月有朋服朏朔朕朖朗望朝朞期朦朧木未末本札朮朱朴朶朷朸机朽朿杁杆杉李杏材村杓杖杙杜杞束杠条杢杣杤来杪杭杯杰東杲杳杵杷杼松板枅枇枉枋枌析枕林枚果枝枠枡枢枦枩枯枳枴架枷枸枹柁柄柆柊柎柏某柑染柔柘柚柝柞柢柤柧柩柬柮柯柱柳柴柵査柾柿栂栃栄栓栖栗栞校栢栩株栫栲栴核根格栽桀桁桂桃框案桍桎桐桑桓桔桙桜桝桟档桧桴桶桷桾桿梁梃梅梍梏梓梔梗梛條梟梠梢梦梧梨梭梯械梱梳梵梶梹梺梼棄棆棉棊棋棍棒棔棕棗棘棚棟棠棡棣棧森棯棲棹棺椀椁椄椅椈椋椌植椎椏椒椙椚椛検椡椢椣椥椦椨椪椰椴椶椹椽椿楊楓楔楕楙楚楜楝楞楠楡楢楪楫業楮楯楳楴極楷楸楹楼楽楾榁概榊榎榑榔榕榛榜榠榧榮榱榲榴榻榾榿槁槃槇槊構槌槍槎槐槓様槙槝槞槧槨槫槭槲槹槻槽槿樂樅樊樋樌樒樓樔樗標樛樞樟模樢樣権横樫樮樵樶樸樹樺樽橄橇橈橋橘橙機橡橢橦橲橸橿檀檄檍檎檐檗檜檠檢檣檪檬檮檳檸檻櫁櫂櫃櫑櫓櫚櫛櫞櫟櫨櫪櫺櫻欄欅權欒欖欝欟欠次欣欧欲欷欸欹欺欽款歃歇歉歌歎歐歓歔歙歛歟歡止正此武歩歪歯歳歴歸歹死歿殀殃殄殆殉殊残殍殕殖殘殞殤殪殫殯殱殲殳殴段殷殺殻殼殿毀毅毆毋母毎毒毓比毘毛毟毫毬毯毳氈氏民氓气気氛氣氤水氷永氾汀汁求汎汐汕汗汚汝汞江池汢汨汪汰汲汳決汽汾沁沂沃沈沌沍沐沒沓沖沙沚沛没沢沫沮沱河沸油沺治沼沽沾沿況泄泅泉泊泌泓法泗泙泛泝泡波泣泥注泪泯泰泱泳洋洌洒洗洙洛洞洟津洩洪洫洲洳洵洶洸活洽派流浄浅浙浚浜浣浤浦浩浪浬浮浴海浸浹涅消涌涎涓涕涙涛涜涯液涵涸涼淀淅淆淇淋淌淑淒淕淘淙淞淡淤淦淨淪淫淬淮深淳淵混淹淺添清渇済渉渊渋渓渕渙渚減渝渟渠渡渣渤渥渦温渫測渭渮港游渺渾湃湊湍湎湖湘湛湟湧湫湮湯湲湶湾湿満溂溌溏源準溘溜溝溟溢溥溪溯溲溶溷溺溽滂滄滅滉滋滌滑滓滔滕滝滞滬滯滲滴滷滸滾滿漁漂漆漉漏漑漓演漕漠漢漣漫漬漱漲漸漾漿潁潅潔潘潛潜潟潤潦潭潮潯潰潴潸潺潼澀澁澂澄澆澎澑澗澡澣澤澪澱澳澹激濁濂濃濆濔濕濘濛濟濠濡濤濫濬濮濯濱濳濶濺濾瀁瀉瀋瀏瀑瀕瀘瀚瀛瀝瀞瀟瀦瀧瀬瀰瀲瀾灌灑灘灣火灯灰灸灼災炉炊炎炒炙炬炭炮炯炳炸点為烈烋烏烙烝烟烱烹烽焉焔焙焚焜無焦然焼煉煌煎煕煖煙煢煤煥煦照煩煬煮煽熄熈熊熏熔熕熙熟熨熬熱熹熾燃燈燉燎燐燒燔燕燗營燠燥燦燧燬燭燮燵燹燻燼燿爆爍爐爛爨爪爬爭爰爲爵父爺爻爼爽爾爿牀牆片版牋牌牒牘牙牛牝牟牡牢牧物牲牴特牽牾犀犁犂犇犒犖犠犢犧犬犯犲状犹狂狃狄狆狎狐狒狗狙狛狠狡狢狩独狭狷狸狹狼狽猊猖猗猛猜猝猟猥猩猪猫献猯猴猶猷猾猿獄獅獎獏獗獣獨獪獰獲獵獸獺獻玄率玉王玖玩玲玳玻珀珂珈珊珍珎珞珠珥珪班珮珱珸現球琅理琉琢琥琲琳琴琵琶琺琿瑁瑕瑙瑚瑛瑜瑞瑟瑠瑣瑤瑩瑪瑯瑰瑳瑶瑾璃璋璞璢璧環璽瓊瓏瓔瓜瓠瓢瓣瓦瓧瓩瓮瓰瓱瓲瓶瓷瓸甃甄甅甌甍甎甑甓甕甘甚甜甞生産甥甦用甫甬田由甲申男甸町画甼畄畆畉畊畋界畍畏畑畔留畚畛畜畝畠畢畤略畦畧畩番畫畭異畳畴當畷畸畿疂疆疇疉疊疋疎疏疑疔疚疝疣疥疫疱疲疳疵疸疹疼疽疾痂痃病症痊痍痒痔痕痘痙痛痞痢痣痩痰痲痳痴痺痼痾痿瘁瘉瘋瘍瘟瘠瘡瘢瘤瘧瘰瘴瘻療癆癇癈癌癒癖癘癜癡癢癧癨癩癪癬癰癲癶癸発登發白百皀皃的皆皇皈皋皎皐皓皖皙皚皮皰皴皷皸皹皺皿盂盃盆盈益盍盒盖盗盛盜盞盟盡監盤盥盧盪目盲直相盻盾省眄眇眈眉看県眛眞真眠眤眥眦眩眷眸眺眼着睇睚睛睡督睥睦睨睫睹睾睿瞋瞎瞑瞞瞠瞥瞬瞭瞰瞳瞶瞹瞻瞼瞽瞿矇矍矗矚矛矜矢矣知矧矩短矮矯石矼砂砌砒研砕砠砥砦砧砲破砺砿硅硝硫硬硯硲硴硼碁碆碇碌碍碎碑碓碕碗碚碣碧碩碪碯碵確碼碾磁磅磆磊磋磐磑磔磚磧磨磬磯磴磽礁礇礎礑礒礙礦礪礫礬示礼社祀祁祇祈祉祐祓祕祖祗祚祝神祟祠祢祥票祭祷祺祿禀禁禄禅禊禍禎福禝禦禧禪禮禰禳禹禺禽禾禿秀私秉秋科秒秕秘租秡秣秤秦秧秩秬称移稀稈程稍税稔稗稘稙稚稜稟稠種稱稲稷稻稼稽稾稿穀穂穃穆穉積穎穏穐穗穡穢穣穩穫穰穴究穹空穽穿突窃窄窈窒窓窕窖窗窘窟窩窪窮窯窰窶窺窿竃竄竅竇竈竊立竍竏竒竓竕站竚竜竝竟章竡竢竣童竦竪竭端竰競竸竹竺竿笂笄笆笈笊笋笏笑笘笙笛笞笠笥符笨第笳笵笶笹筅筆筈等筋筌筍筏筐筑筒答策筝筥筧筬筮筰筱筴筵筺箆箇箋箍箏箒箔箕算箘箙箚箜箝箟管箪箭箱箴箸節篁範篆篇築篋篌篏篝篠篤篥篦篩篭篳篶篷簀簇簍簑簒簓簔簗簟簡簣簧簪簫簷簸簽簾簿籀籃籌籍籏籐籔籖籘籟籠籤籥籬米籵籾粁粂粃粉粋粍粐粒粕粗粘粛粟粡粢粤粥粧粨粫粭粮粱粲粳粹粽精糀糂糅糊糎糒糖糘糜糞糟糠糢糧糯糲糴糶糸糺系糾紀紂約紅紆紊紋納紐純紕紗紘紙級紛紜素紡索紫紬紮累細紲紳紵紹紺紿終絃組絅絆絋経絎絏結絖絛絞絡絢絣給絨絮統絲絳絵絶絹絽綉綏經継続綛綜綟綢綣綫綬維綮綯綰綱網綴綵綸綺綻綽綾綿緇緊緋総緑緒緕緘線緜緝緞締緡緤編緩緬緯緲練緻縁縄縅縉縊縋縒縛縞縟縡縢縣縦縫縮縱縲縵縷縹縺縻總績繁繃繆繊繋繍織繕繖繙繚繝繞繦繧繩繪繭繰繹繻繼繽繿纂纃纈纉續纎纏纐纒纓纔纖纛纜缶缸缺罅罌罍罎罐网罔罕罘罟罠罧罨罩罪罫置罰署罵罷罸罹羂羃羅羆羇羈羊羌美羔羚羝羞羣群羨義羮羯羲羶羸羹羽翁翅翆翊翌習翔翕翠翡翦翩翫翰翳翹翻翼耀老考耄者耆耋而耐耒耕耗耘耙耜耡耨耳耶耻耽耿聆聊聒聖聘聚聞聟聡聢聨聯聰聲聳聴聶職聹聽聾聿肄肅肆肇肉肋肌肓肖肘肚肛肝股肢肥肩肪肬肭肯肱育肴肺胃胄胆背胎胖胙胚胛胝胞胡胤胥胯胱胴胸胼能脂脅脆脇脈脉脊脚脛脣脩脯脱脳脹脾腆腋腎腐腑腓腔腕腟腥腦腫腮腰腱腴腸腹腺腿膀膂膃膈膊膏膓膕膚膜膝膠膣膤膨膩膰膳膵膸膺膽膾膿臀臂臆臈臉臍臑臓臘臙臚臟臠臣臥臧臨自臭至致臺臻臼臾舁舂舅與興舉舊舌舍舎舐舒舖舗舘舛舜舞舟舩航舫般舮舳舵舶舷舸船艀艇艘艙艚艝艟艢艤艦艨艪艫艮良艱色艶艷艸艾芋芍芒芙芝芟芥芦芫芬芭芯花芳芸芹芻芽苅苑苒苓苔苗苙苛苜苞苟苡苣若苦苧苫英苳苴苹苺苻茂范茄茅茆茉茎茖茗茘茜茣茨茫茯茱茲茴茵茶茸茹荀荅草荊荏荐荒荘荳荵荷荻荼莅莇莉莊莎莓莖莚莞莟莠莢莨莪莫莱莵莽菁菅菊菌菎菓菖菘菜菟菠菩菫華菰菱菲菴菷菻菽萃萄萇萋萌萍萎萓萠萢萩萪萬萱萵萸萼落葆葉葎著葛葡葢董葦葩葫葬葭葮葯葱葵葷葹葺蒂蒄蒋蒐蒔蒙蒜蒟蒡蒭蒲蒸蒹蒻蒼蒿蓁蓄蓆蓉蓊蓋蓍蓐蓑蓖蓙蓚蓬蓮蓴蓼蓿蔀蔆蔑蔓蔔蔕蔗蔘蔚蔟蔡蔦蔬蔭蔵蔽蕀蕁蕃蕈蕉蕊蕋蕎蕕蕗蕘蕚蕣蕨蕩蕪蕭蕷蕾薀薄薇薈薊薐薑薔薗薙薛薜薤薦薨薩薪薫薬薮薯薹薺藁藉藍藏藐藕藜藝藤藥藩藪藷藹藺藻藾蘂蘆蘇蘊蘋蘓蘖蘗蘚蘢蘭蘯蘰蘿虍虎虐虔處虚虜虞號虧虫虱虹虻蚊蚋蚌蚓蚕蚣蚤蚩蚪蚫蚯蚰蚶蛄蛆蛇蛉蛋蛍蛎蛔蛙蛛蛞蛟蛤蛩蛬蛭蛮蛯蛸蛹蛻蛾蜀蜂蜃蜆蜈蜉蜊蜍蜑蜒蜘蜚蜜蜥蜩蜴蜷蜻蜿蝉蝋蝌蝎蝓蝕蝗蝙蝟蝠蝣蝦蝨蝪蝮蝴蝶蝸蝿螂融螟螢螫螯螳螺螻螽蟀蟄蟆蟇蟋蟐蟒蟠蟯蟲蟶蟷蟹蟻蟾蠅蠍蠎蠏蠑蠕蠖蠡蠢蠣蠧蠱蠶蠹蠻血衂衄衆行衍衒術街衙衛衝衞衡衢衣表衫衰衲衵衷衽衾衿袁袂袈袋袍袒袖袗袙袞袢袤被袮袰袱袴袵袷袿裁裂裃裄装裏裔裕裘裙補裝裟裡裨裲裳裴裸裹裼製裾褂褄複褊褌褐褒褓褝褞褥褪褫褶褸褻襁襃襄襌襍襖襞襟襠襤襦襪襭襯襲襴襷襾西要覃覆覇覈覊見規覓視覗覘覚覡覦覧覩親覬覯覲観覺覽覿觀角觚觜觝解触觧觴觸言訂訃計訊訌討訐訓訖託記訛訝訟訣訥訪設許訳訴訶診註証詁詆詈詐詑詒詔評詛詞詠詢詣試詩詫詬詭詮詰話該詳詼誂誄誅誇誉誌認誑誓誕誘誚語誠誡誣誤誥誦誨説読誰課誹誼調諂諄談請諌諍諏諒論諚諛諜諞諠諡諢諤諦諧諫諭諮諱諳諷諸諺諾謀謁謂謄謇謌謎謐謔謖謗謙謚講謝謠謡謦謨謫謬謳謹謾譁證譌譎譏譖識譚譛譜譟警譫譬譯議譱譲譴護譽讀讃變讌讎讐讒讓讖讙讚谷谺谿豁豆豈豊豌豎豐豕豚象豢豪豫豬豸豹豺豼貂貅貉貊貌貍貎貔貘貝貞負財貢貧貨販貪貫責貭貮貯貰貲貳貴貶買貸費貼貽貿賀賁賂賃賄資賈賊賍賎賑賓賚賛賜賞賠賢賣賤賦質賭賺賻購賽贄贅贇贈贊贋贍贏贐贓贔贖赤赦赧赫赭走赱赳赴起趁超越趙趣趨足趺趾跂跋跌跏跖跚跛距跟跡跣跨跪跫路跳践跼跿踈踉踊踏踐踝踞踟踪踰踴踵蹂蹄蹇蹈蹉蹊蹌蹐蹕蹙蹟蹠蹣蹤蹲蹴蹶蹼躁躄躅躇躊躋躍躑躓躔躙躡躪身躬躯躰躱躾軅軆軈車軋軌軍軒軛軟転軣軫軸軻軼軽軾較輅載輊輌輒輓輔輕輙輛輜輝輟輦輩輪輯輳輸輹輻輾輿轂轄轅轆轉轌轍轎轗轜轟轡轢轣轤辛辜辞辟辣辧辨辭辮辯辰辱農辷辺辻込辿迂迄迅迎近返迚迢迥迦迩迪迫迭迯述迴迷迸迹迺追退送逃逅逆逋逍逎透逐逑逓途逕逖逗這通逝逞速造逡逢連逧逮週進逵逶逸逹逼逾遁遂遅遇遉遊運遍過遏遐遑遒道達違遖遘遙遜遞遠遡遣遥遨適遭遮遯遲遵遶遷選遺遼遽避邀邁邂邃還邇邉邊邏邑那邦邨邪邯邱邵邸郁郊郎郛郡郢郤部郭郵郷都鄂鄒鄙鄭鄰鄲酉酊酋酌配酎酒酔酖酘酢酣酥酩酪酬酲酳酵酷酸醂醇醉醋醍醐醒醗醜醢醤醪醫醯醴醵醸醺釀釁釆采釈釉釋里重野量釐金釖釘釛釜針釟釡釣釦釧釵釶釼釿鈍鈎鈑鈔鈕鈞鈩鈬鈴鈷鈿鉄鉅鉈鉉鉋鉐鉗鉚鉛鉞鉢鉤鉦鉱鉾銀銃銅銑銓銕銖銘銚銛銜銭銷銹鋏鋒鋤鋩鋪鋭鋲鋳鋸鋺鋼錆錏錐錘錙錚錠錢錣錦錨錫錬錮錯録錵錺錻鍄鍋鍍鍔鍖鍛鍜鍠鍬鍮鍵鍼鍾鎌鎔鎖鎗鎚鎧鎬鎭鎮鎰鎹鏃鏈鏐鏑鏖鏗鏘鏝鏡鏤鏥鏨鐃鐇鐐鐓鐔鐘鐙鐚鐡鐫鐵鐶鐸鐺鑁鑄鑑鑒鑓鑚鑛鑞鑠鑢鑪鑰鑵鑷鑼鑽鑾鑿钁長門閂閃閇閉閊開閏閑間閔閖閘閙閠関閣閤閥閧閨閭閲閹閻閼閾闃闇闊闌闍闔闕闖闘關闡闢闥阜阡阨阪阮阯防阻阿陀陂附陋陌降陏限陛陜陝陞陟院陣除陥陦陪陬陰陲陳陵陶陷陸険陽隅隆隈隊隋隍階随隔隕隗隘隙際障隠隣隧隨險隰隱隲隴隶隷隸隹隻隼雀雁雄雅集雇雉雋雌雍雎雑雕雖雙雛雜離難雨雪雫雰雲零雷雹電需霄霆震霈霊霍霎霏霑霓霖霙霜霞霤霧霪霰露霸霹霽霾靂靄靆靈靉青靖静靜非靠靡面靤靦靨革靫靭靱靴靹靺靼鞁鞄鞅鞆鞋鞍鞏鞐鞘鞜鞠鞣鞦鞨鞫鞭鞳鞴韃韆韈韋韓韜韭韮韲音韵韶韻響頁頂頃項順須頌頏預頑頒頓頗領頚頡頤頬頭頴頷頸頻頼頽顆顋題額顎顏顔顕願顛類顧顫顯顰顱顳顴風颪颯颱颶飃飄飆飛飜食飢飩飫飭飮飯飲飴飼飽飾餃餅餉養餌餐餒餓餔餘餝餞餠餡餤館餬餮餽餾饂饅饉饋饌饐饑饒饕饗首馗馘香馥馨馬馭馮馳馴馼駁駄駅駆駈駐駑駒駕駘駛駝駟駢駭駮駱駲駸駻駿騁騅騎騏騒験騙騨騫騰騷騾驀驂驃驅驍驕驗驚驛驟驢驤驥驩驪驫骨骭骰骸骼髀髄髏髑髓體高髞髟髢髣髦髪髫髭髮髯髱髴髷髻鬆鬘鬚鬟鬢鬣鬥鬧鬨鬩鬪鬮鬯鬱鬲鬻鬼魁魂魃魄魅魍魎魏魑魔魘魚魯魴鮃鮎鮑鮒鮓鮖鮗鮟鮠鮨鮪鮫鮭鮮鮴鮹鯀鯆鯉鯊鯏鯑鯒鯔鯖鯛鯡鯢鯣鯤鯨鯰鯱鯲鯵鰄鰆鰈鰉鰊鰌鰍鰐鰒鰓鰔鰕鰛鰡鰤鰥鰭鰮鰯鰰鰲鰹鰺鰻鰾鱆鱇鱈鱒鱗鱚鱠鱧鱶鱸鳥鳧鳩鳫鳬鳰鳳鳴鳶鴃鴆鴇鴈鴉鴎鴒鴕鴛鴟鴣鴦鴨鴪鴫鴬鴻鴾鴿鵁鵄鵆鵈鵐鵑鵙鵜鵝鵞鵠鵡鵤鵬鵯鵲鵺鶇鶉鶏鶚鶤鶩鶫鶯鶲鶴鶸鶺鶻鷁鷂鷄鷆鷏鷓鷙鷦鷭鷯鷲鷸鷹鷺鷽鸚鸛鸞鹵鹸鹹鹽鹿麁麈麋麌麑麒麓麕麗麝麟麥麦麩麪麭麸麹麺麻麼麾麿黄黌黍黎黏黐黒黔默黙黛黜黝點黠黥黨黯黴黶黷黹黻黼黽鼇鼈鼎鼓鼕鼠鼡鼬鼻鼾齊齋齎齏齒齔齟齠齡齢齣齦齧齪齬齲齶齷龍龕龜龝龠！＃＄％＆（）＊＋，．／０１２３４５６７８９：；＜＝＞？＠ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ［＼］＾＿｀ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ｛｜｝｡｢｣､･ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝﾞﾟ￣￥", "s": "81918192005c8198814e81ca818b817d814c81f7817e8180839f83a083a183a283a383a483a583a683a783a883a983aa83ab83ac83ad83ae83af83b083b183b283b383b483b583b683bf83c083c183c283c383c483c583c683c783c883c983ca83cb83cc83cd83ce83cf83d083d183d283d383d483d583d68446844084418442844384448445844784488449844a844b844c844d844e844f8450845184528453845484558456845784588459845a845b845c845d845e845f8460847084718472847384748475847784788479847a847b847c847d847e8480848184828483848484858486848784888489848a848b848c848d848e848f849084918476815d815c8161816581668167816881f581f68164816381f1818c818d81a6007e818e81f081a981aa81a881ab81cb81cc81cd81dd81ce81de81b881b9817c81e381e5818781da81c881c981bf81be81e781e8818881e681e481e0818281df8185818681e181e281bc81bd81ba81bb81db81dc849f84aa84a084ab84a184ac84a284ad84a484af84a384ae84a584ba84b584b084a784bc84b784b284a684b684bb84b184a884b884bd84b384a984b984be84b481a181a081a381a281a581a4819f819e819b819d819c81fc819a8199818a818981f481f381f2814081418142815681588159815a817181728173817481758176817781788179817a81a781ac816b816c8160829f82a082a182a282a382a482a582a682a782a882a982aa82ab82ac82ad82ae82af82b082b182b282b382b482b582b682b782b882b982ba82bb82bc82bd82be82bf82c082c182c282c382c482c582c682c782c882c982ca82cb82cc82cd82ce82cf82d082d182d282d382d482d582d682d782d882d982da82db82dc82dd82de82df82e082e182e282e382e482e582e682e782e882e982ea82eb82ec82ed82ee82ef82f082f1814a814b815481558340834183428343834483458346834783488349834a834b834c834d834e834f8350835183528353835483558356835783588359835a835b835c835d835e835f8360836183628363836483658366836783688369836a836b836c836d836e836f8370837183728373837483758376837783788379837a837b837c837d837e8380838183828383838483858386838783888389838a838b838c838d838e838f83908391839283938394839583968145815b8152815388ea929a8eb5969c8fe48e4f8fe389ba9573975e98a0894e8a8e98a190a299c08b7595b88fe597bc95c098a2928698a38bf898a48adb924f8ee598a598a698a794548b76945693e18cc19652e56898a88fe698a989b38be38cee96e79ba4979093fb8aa38b5498aa98ab97b9975c918898ad8e9693f198b0895d8cdd8cdc88e4986a98698db1889f98b198b298b3965398b48cf088e596928b9c8b9d8b9e92e097ba98b598b698b7906c8f59906d98bc98ba98bb8b778da189ee98b998b895a78e658e6491bc98bd957490e5815798be98c091e397df88c898bf89bc8bc292878c8f98c194438ae998c288c98cde8aea959a94b08b7889ef98e59360948c98c494ba97e0904c8e668e9789be92cf924198c888ca92e18f5a8db2974391cc89bd98c7975d98c398c58dec98c69b4398ce98d198cf89c095b998c998cd8cf18e678aa498d298ca97e18e9898cb98d098d398cc8b9f88cb8ba089bf9b449699958e8cf2904e97b595d68c5791a389e28f7298d798dc98da98d591ad98d898db98d995db98d6904d969398dd98de8f4398eb946f955598e695ee89b498ea98e498ed91718cc2947be0c598ec937c98e18cf48cf398df8ed898e795ed926c98e38c9198e098e898e297cf98e998608be48c9098ee98ef98f388cc95ce98f298f198f598f492e28c9298f68ec391a492e38bf498f78b5598f898fa96548c868e5094f598f98dc3976298fc994298fb8dc28f9d8c5899438bcd9940994193ad919c8ba1966c994497bb994599489946916d99479949994b994a95c68b56994d994e89ad994c8ef299519950994f98d499528f9e9953974496d799559954995799569958995988f28cb38c5a8f5b929b8ba290e68cf58d8e995b96c693658e99995a995c937d8a95995d93fc9153995f996094aa8cf6985a99618ba495ba91b48bef93548c939962996393e0897e99668dfb99658dc49967e3ec996896609969996a996b8fe78eca8aa5996e996c96bb996d9579996f99709971937e99759973997499728de1997696e897e2997790a699788f799979929c97bd938099c3997aeaa38bc3997b967d8f8891fa997d93e2997e99808a4d99818ba593ca899a8f6f949f99829381906e998395aa90d88aa08aa7998499868c59998597f18f8994bb95ca9987979899889989939e998a90a78dfc8c94998b8e688d8f92e4998d91a58ded998e998f914f998c999196558d8499908c958ddc948d99949992959b8fe8999b8a8499959993916e999799968a638c80999c97ab9998999d999a999997cd8cf789c197f28f9593778d8599a099a197e3984a99a38cf899a28a4e99a4967592ba974595d799a5e8d393ae99a68aa896b18f9f99a795e599ab90a899a88bce99a98aa98c4d99ac99ad99ae99af8ed98cf996dc96e693f595ef99b099b199b399b599b499b689bb966b8dfa99b791788fa08ba799b894d999b999ba99bb99bc95438be688e393bd99bd8f5c90e799bf99be8fa18cdf99c194bc99c294da91b291ec8ba693ec9250948e966d99c490e88c5499c599c6894b88f38aeb91a68b70979199c989b599c88ba899ca96ef99cb97d08cfa8cb499cc99ce99cd907e8958897d99cf99d08cb599d18b8e8e5199d296948db38b799746916f94bd8efb8f668ee68ef38f9694be99d5896291708cfb8cc38be599d9924091fc8ba98fa299da99d889c291e48eb68e6a89458a908d868e6999db99dc8b688a658d878b6792dd894493af96bc8d40979993668cfc8c4e99e58be1966994db99e48adc99df99e099e299e38b7a908195ab99e199dd8ce199de984395f092e68ce08d9099e693db99ea8efc8ef499ed99eb96a199e899f199ec99ef8cc496bd99f099f299f48dee986199e999e799f399ee99f69a4299f899fc9a4099f99a5d8de78a5099f79a4488f49a4388a395699a4199fa99f599fb8dc69a4588f59a4e9a469a478fa396899a4c9a4b934e9a4d9a4a89538db4904f9a4893829a4988a09a5397428fa59a599a589a4f91c19a5091ed9a558fa49a5296e28c5b9a569a579a549a5a9a519a609a659a619a5c9a6691509a688d419a5e929d9a629a5b8aab8aec8a859a639a5f8c969a699a6791728b698baa9a648bf289639a6d9a6b9aa59a709a6a9a6e9a6c8e6b9a6f9a729a779a759a74925189c39a719a738fa689529a7689dc9a828ffa9a7d9a7b9a7c9a7e895c91589a789a798a9a9a818aed9a849a809a8395ac93d394b69a869a858a649a879a8a9a899a8894589a8b9a8c9a8e9a8d9a909a939a919a8f9a929a949a959a969a979a9899648efa8e6c89f188f692639a998da288cd907d9a9a8cc58d919a9c9a9b95de9a9d9a9f9a9e9aa09aa18c9789809aa29aa49aa39aa693799aa788b38ddd8c5c926e9aa89aa99aab9aac8de28bcf96569aaa9aad8dbf8d429ab18da392529aae92d89ab290829ab09ab38c5e9ab49ab58d438a5f9ab79ab89ab99ab69aaf9aba9abb96848fe99abd9abe9abc9ac0945788e695759ac18ffb8eb7947c8aee8de9967893b08c9891cd9abf9ac291c29ac39ac49ac692e78aacea9f898195f18fea93678de49acc95bb97db89f29ac891599acb93839368938494b792cb8dc79ac7899693559ac99ac5906f9acd8f6d8bab9ace95e6919d92c49ad0966e9ad19ad695ad9ad59acf9ad29ad48da495c79ad7926489f38feb9ad99ad88d889ada9adc9adb9ade9ad39ae09adf9add8e6d907091739ae190ba88eb948492d99ae39ae29ae49ae59ae69ae795cf9ae889c49ae9975b8a4f99c78f6791bd9aea96e996b29aec91e5935691be95769aed9aee899b8eb89aef88ce9af09af189828aef93de95f29af591749af48c5f967a9af393859af79af69af99af8899c9afa8fa79afc92449afb95b18f97937a9b408d449b41944094dc96cf94449b4a8b57976496ad9baa9b429b4591c3965793699b4696858dc88fa89b478e6f8e6e88b78cc690a988cf9b4b9b4c9b4989578aad9b4896c3955088a688f78e7088d088a19b519b4f96ba9b529b509b4e90509b4d95d88ce29b569b578fa99b53984b946b9b558da59b5895779b599b5496b9947d9b5a95519b5b9b5f9b5c89c59b5e8eb99b5d8c999b6b9b649b6192849b609b629b639b659b668af09b689b679b698fec9b6c92da89649b6a9b6d9b6e9b719b6f9b708e719b728d459b738e9a91b69b749b758e798d4696d08b478cc79b768a779b7791b79b789ba19b799b7a9b7b9b7d9b7e9b8091ee89468ee788c091768aae8eb38d4793868f408aaf928892e888b68b5895f38ec08b7190e98eba97479b818b7b8dc98a5189838faa89c69b8297658f688ee29b838af193d096a79b849b8595789b878aa68bf59b868ab090519b8b8e4089c79b8a9b889b8c9b89944a9ecb90529b8d97be9b8e9b90929e9b8f90a18e9b91ce8ef5959590ea8ecb9b918fab9b929b9388d191b890719b9493b18fac8fad9b9590eb8fae9b969b9796de9b988bc48f419b999b9a8eda904b93f2907394f694418bc79b9b8b8f9b9c8bfc93cd89ae8e729b9d9ba09b9f8bfb9b9e935791ae936a8ec69177979a9ba29ba393d48e529ba59ba69ba78af29ba89ba989aa915a8ae29bab96a691d08a789bad9baf8add9bac9bae9bb19bb09bb29bb393bb8bac89e39bb49bb99bb795f595f493879bb68f739bb590929bba8de89bc09bc19bbb8a529bbc9bc59bc49bc39bbf9bbe9bc295f69bc99bc69bc897929bc79bbd90939bca8db59bcb9bcc9bcf9bce9bcd93889bb89bd59bd19bd09bd29bd39bd697e49bd79bd49bd88ade9bd99bdb9bda9bdc9bdd90ec8f428f8491838d488db68d498b909bde8db78cc89bdf96a494629be08d4a8aaa92468bd08e73957a94bf9be18af39be4929f9be39be29be592e990838e7490c891d18b4192a09be69be78fed96589bea9be99be8959d9bf196799beb9bed968b9bec9bee94a69bef95bc9bf08ab195bd944e9bf29bf38d4b8ab29bf48cb6976397488af49bf692a18d4c8faf94dd8fb08f9892ea95f793588d4d957b9bf793788dc08cc992eb88c18f8e8d4e97669bf89bf994709bfa97f5984c9bfc9bfb8a669c409c439c449c42955f8fb19c469c459c419c479c489c499c4c9c4a9c4b9c4d898492ec9c4e8c9a89f494559c4f93f995d99c50984d9c5195be9c54989f98af8eae93f39c558b7c92a288f89c5695a48d4f926f92ed96ed8cb78cca9c579c589c5e8ee392a38bad9c59954a92659c5a9c5b8bae9c5c9c5d9c5f93969c609c619c629c539c529c638c6095468dca955692a4956a9c648fb289659c659c6696f094de9c69899d90aa9c689c678c6191d29c6d9c6b9c6a97a58ce38f999c6c936b8f5d93be9c709c6f9c6e9c718ce49c72959c8f7a9c7394f793bf92a5934f9c748b4a9053954b8af594459c758e759659965a899e9c7a92899c7789f59cab9c79944f9c789c768d9a9c7c9c839c899c81937b9c86957c9c809c8597e58e7691d39c7d8b7d9c8890ab89859c8289f69c878baf9c849c8a9c8c9c969c949c919c9097f69c928bb08d508f9a9c999c8b9c8f9c7e89f89c939c9592708da689b69c8d9c989c978bb191a78a868c629c8e9c9a9c9d9c9f8ebb9ca592ee9c9b9ca389f79ca19ca29c9e9ca08ce597498ab389789ca4945988ab94df9c7b9caa9cae96e39ca793899cac8fee9cad93d598669ca99caf8d9b90c988d29ca89ca691799c9c8e5391c49cbb917a9cb69cb39cb48ee49cb79cba9cb58f449cb89cb296fa96f99cbc9cbd88d39cb18bf088a48ab49cb99cc19cc09cc59cc69cc49cc79cbf9cc39cc89cc99cbe8e9c9cc291d48d519cb090549cd695e79ccc9ccd9cce9cd59cd4969d8ab59cd28c648a539ccf97b69cd188d49cd39cca9cd09cd78c639ccb977c974a9cda9cde919e97f79cdf9cdc9cd99cd89cdd95ae93b28c659ce09cdb9ce18c9b89af9ce98ab69ce79ce88da79ce69ce49ce39cea9ce29cec89f99cee9ced92a69cf19cef9ce58c9c9cf09cf49cf39cf59cf29cf69cf79cf895e89cfa9cf98f5e90ac89e489fa9cfb88bd90ca9cfce6c19d408c819d4190ed9d429d438b599d449d459d4691d58ccb96df965b8f8a9d4790eee7bb94e08ee88dcb9d4891c595a591ef9d4b9d499d4c9d4a9d4d95af88b5957d94e19d4e9d518fb38b5a9d4f9d568fb49d509463977d9d529d539d57938a9d548d5290dc9d6594b291f094e29dab95f892ef96959d5a899f928a9d6392539d5d9d649d5f9d669d629d61948f9d5b89fb9d598b9191f19d559d588d5390d98fb59d6094718b928a678a8790409d689d6d9d698c9d9d6e8e418d898f459d5c8e9d9d6b8e779d6c88c29d6792a78b938bb29d6a88a58dc1905592f094d29d70917d91a88e4a9d719d739d6f95df92bb917b95f98ecc9d809d7e90988c9e9d788fb793e694509d76917c8ef69d7b8fb69d759d7a94729d748c408a7c9d7c97a98dcc92549d7990da8d5490848986915b9d778b648c6692cd9d7d917e9d819d8391b59d899d849d86956092f19d87974b97678ab788ac9d859d828af689879d8897689d8c91b99d939d8d9d8a9d919d729d8e9d9294c0938b9d8b9d8f8c678def90db9d9793459d9496809d959d9696cc90a08c829d9d8e549d9a9d99945193b393509d9b9d9c958f94648e4290ef966f8a689da39d9e97699da59da19da291809da09d5e9da49d9f9da99daa93469dac8e439da78b5b9dad9da69db19db09daf9db29db48fef9db39db79db59db69d909db99db89d989dba9dae8e789dbb9dbc9dbe9dbd9dbf89fc8d5595fa90ad8ccc9dc19dc495718b7e9dc39dc294739dc58bb39dc79dc68ab88e5593d68c6890949dc890ae9347957e9dc99dca9dcb95b69b7c90c4956b8dd694e394c1936c97bf9dcd8ece9dce88b48bd290cb95809dcf8e6192668e7a90569dd095fb89978e7b9dd39dd19dd497b79dd290f99dd591b09dd68af89dd89dd79dd99dda8af993fa92558b8c8e7c91818f7b88ae9ddb89a09ddf8d569dde8da98fb89ddd8fb996be8da888d590cc9de490af89668f7496868df08fba90a59de39de19de2928b9e459de88e9e8d579de69de790579de58e4e9dea9de99dee9def9deb8a419dec9ded94d395818c699df090b08fbb92718bc59df19df589c99df29df49df38f8b926788c39df69df792a897ef8e6295e9965c9e419df99dfc9dfb9df89e4093dc9dfa9e428f8c9e43976a94989e449e469e479e488bc889678d589e499e4a8f91918299d6915d915c91d68dc598f08c8e974c95fc959e9e4b8df192bd9e4c984e965d92a99e4d8afa9e4e9e4f96d896a29696967b8e449e518ee996709e539e569e558af78b809e529e549e579099979b88c78dde91ba8edb8ff19e5a936d9e5891a99e598ff096db9e5b9e5c97889e618d5994749e5e938c9ddc9de08b6e94669e608fbc94c29e6694f89e5d9e639e6290cd968d97d1968789ca8e7d98679e6590959e649e5f8ccd9e6b9e6989cb9e679e6d9e7391c695bf9e7595419e749490965e8ab990f58f5f92d1974d9e709e6f9e719e6e9e769e6c9e6a9e729e68928c96f68ec48df28db8968f8a6092cc93c8896890f090b28c499e788d5a8a9c9e7a8a949e819e7d90f18a6a8daa8a698dcd9e7b8c858c6a938d9e7988c49e7c9e7e8bcb8c4b8aba8b6a9e828df796918e569e83954f9e8f89b19e849e959e8597c09e8c947e9e949e8788b29e898d5b9e8b9e8a9e869e918fbd9aeb8ce6979c9e8892f28a428dab9e809e908a819e8e9e92938e8afc9eb096c79e978afb9e9e965f9e9f9ea19ea59e999249938f9ea99e9c9ea69ea090589eaa90b19ea88abb986f9e969ea488d69e9896b89e9d904192c59e939ea3909a9ead8a918c9f9eaf9e9a9eae9ea79e9b9eab9eac9ebd93cc9ea29eb99ebb92d6976b95969eb691c89ebc915e9eb39ec09ebf93ed9ebe93e89ec29eb58bc69eb88f7c94809eba8bc99eb29eb49eb1984f8a799eb79ec18a548de5897c9ed298509ed590599ed49ed39ed09ec49ee19ec39ed69ece9ec99ec69ec79ecfeaa09ecc8d5c92c691849eca9ec59ec8976c968a9ecd9ed79edf9ed89ee59ee39ede9edd92ce91859edb9ed99ee09ee694f39eec9ee79eea9ee4929495579eda9ee28fbe96cd9ef69ee98ca089a18a7e9ed18fbf9eee9ef58ef78a92924d9eeb9ef09ef48bb48b6b9ef28b4093c99ef19ef39eed9eef8a8092689efa9ef88ce79ef79f409e779ef99efb9efc9f4b9f479e8d9f469f459f429ee89f449f439f4998459f4c8bf99f489f4a94a59f4d9f519f4e97939f4f9edc9f529f5389549f558c878e9f8bd389a2977e9f579f569f598b5c8bd48abc9f5c9f5b9f5d89cc92569f5e8abd9f609f5f9f619f629f638e7e90b38d9f959095e098638e958dce97f09f649f658e809f669f679f699f6896778f7d8eea8e639f6a9f6c90429f6b9f6d9f6e9f6f9f709f719f739f729f7489a392699f758e458a6b9f7693619aca8b429f779f7895ea968893c59f7994e494f996d19f7a9f7c9f7b9f7e9f7d9f818e8196af9f829f838b439f849f869f8590859558896994c392f38f608b8194c48eac9f888abe899893f09f878d5d92729f899f919f8a91bf8b829f928c888b449f909f8e9f8b978092be93d79f8c9f949f938c4289ab8db99f8d9f8f967691f296979f9c9f9d89cd95a696fb9f9f8ea18fc09f989f9e89888bb59f959f9a90f2949194e59f9796409f999fa29fa09f9b964194678b839344928d9fa39fa191d79f96896a976d9fae9fad90f49faa978c93b49fa492c3896b8d5e9fa78f469fac9fab9fa69fa98a889fa8946897ac8ff290f39fb49fb2956c9faf9fb189598d5f98518a5c958297818a43905a9fb39fb88fc1974f9fb59fb09fb697dc939393c08a5589749fbc9fbf97c197849fc69fc09fbd97d29fc38f699fc59fca93919fc89fc292579fc99fbe9fc49fcb88fa9fc19fcc905b8f7e95a38dac9fb99fc7935990b48a898dcf8fc29fbb8f618c6b9fba9fd08f8d8cb89fdf9fd98b94936e9fd49fdd88ad895189b79fd691aa9fcd9fcf8d609fe09fdb9fd39fda96a99fd89fdc8cce8fc392589fd2974e9fd59fce93929fd19fd798708ebc969e9fe194ac9fed8cb98f809fe397ad8d619ff088ec9fee9fe29fe89fea976e9fe5934d9fe79fef9fe996c59fe48ea09ffc8a8a9fe69feb9fec91ea91d89ff49ffa9ff89348e0429ff59ff69fde8b9995598ebd8d9798529ff2e0418989918694998abf97f8969f92d09ff99ffb9151e0409ff79ff18ac18c89e04ee04990f68a838f81e052e04b92aae04892d7e06be045e044e04de047e046e04c909fe043e04fe0508ac0e055e054e056e0599362e053e0578c8391f7e051945ae058e05de05be05ee061e05a8d8a94479fb79794e05ce06091f3e05fe04ae889e064e068e066e062e063e067e065956de06de06ae069e06c93d2e06e929591eb90a3e06fe071e0709ff3e07293e5e07389ce93948a448b848edc8dd098469086898ae075e074e0789259e07be076e07ae079935f88d797f3e07d8947e080e07ee07ce0779642e082e081898be08495b0e08396b38fc591528fc497f9e08a90f7e086e08b898ce0899481e085e0888fc694cfe08c8ecf90f8e08fe0878c46e08d976fe090eaa48f6ee091e092944de094e09594529395e097e09997d3e096e098898de0939a7ae09a91878e57e09ce09b904399d7e09de09fe08ee09ee0a0949ae0a1e0a2e0a3e0a492dce0a6e0a5e0a7e0a88edd958396eae0a9e0aa91758ea2e0abe0ace0ad95d094c5e0ae947692abe0af89e58b8d96c496b489b29853967195a890b5e0b093c18ca1e0b18dd2e0b3e0b2e0b4e0b5e0b68b5de0b7e0b88ca294c6e0ba8ff3e0b98bb6e0bbe0bde0bce0be8ccfe0bf8be7915f8d9de0c1e0c2e0c08eeb93c68bb7e0c4924be0c398549482e0c7e0c9e0c696d2e0c8e0ca97c2e0cee0cd9296944c8ca3e0cce0cb97509751e0cf898e8d968e82e0d0e0d1e0d38f62e0d5e0d4e0d68a6ce0d8e0d7e0dae0d98cba97a68bca89a48be88adf97e6e0dce0dee0df89cfe0db8e5892bfe0dde0e28eece0e08c5d94c7e0e1e0fce0e78cbb8b85e0e4979d97ae91f4e0e6e0e897d48bd594fa9469e0e9e0ebe0eee0eae0ed8ce8896ce0ef9090e0ec97dae0f2eaa2e0f0e0f3e0e5e0f18dbae0f4e0f5979ee0f6e0f7e0e3e0f88ac28ea3e0f9e0fae0fb895ae140955ae1418aa2e142e143e144e146e147e1459572e149e148e14be14ae14ce14de14fe14e8d99e151e1508ac39072935be15290b68e598999e153977095e1e154936397528d62905c926a99b292ac89e6e155e156e15be159e1589dc08a45e15788d894a894c897afe15ce15a927b90a494a9954ce15e97aa8c6ce15fe15d94d4e160e16188d98ff4e166e16393ebe1628b45e169e164e165e168e1679544916191608b5ee16ae16be16ce16ee16d8975e17694e6e170e172e174905de175e1738ebee16fe17195618fc7e178e177e1798ea48dad9397e17a92c9e17c979fe17b9189e182e184e1859273e183e180e17de17ee181e188e186e187e189e18be18ce18de18ee18ae190e18fe19197c3e194e192e1938ae096fc95c8e196e195e197e198e19ce199e19ae19be19de19ee19fe1a0e1a194ad936fe1a294929553e1a3e1a493498a468d63e1a5e1a6e1a78e48e1a9e1a8e1aae1ab94e7e1ace1adea89e1aee1afe1b08e4de1b19475967e896d8976e1b2e1b4e1b3939090b79f58e1b596bfe1b68ac494d5e1b7e1b8e1b996da96d392bc918ae1bb8f828fc8e1bee1bde1bc94fb8ac58ca7e1c4e1c1905e96b0e1c0e1c2e1c3e1bfe1c5e1c692ad8ae19285e1c7e1c8e1cb908793c2e1cc9672e1c9e1cae1cfe1cee1cde1d1e1d0e1d2e1d4e1d395cb8f7597c4e1d593b5e1d6e1d7e1dbe1d9e1dae1d8e1dce1dde1dee1df96b5e1e096eee1e1926d948a8be9925ae1e28bb890cee1e38dbbe1e4e1e58ca48dd3e1e793758dd48b6d9643946a93768d7be1e98fc997b08d648ca594a1e1ebe1ed8ce9e1ec92f4e1ef8a56e1ea94e8894f8dea9871e1eee1f095c990d7e1f2e1f3e1f18a6de1f9e1f88ea5e1fae1f5e1fbe1f694d6e1f4e1f7e241e2409681e1fc88e9e243e2428fcae2449162e246e245e247e1e6e1e8e249e2488ea697e78ed0e24a8c568b5f8b468e839753e250e24f9163e24ce24e8f6a905fe24de24b94498fcb955b8dd59398e251e252e2688bd6985c9154e25389d092f5959fe2548b9ae255e257e2589448e259e25ae25b8bd789d193c38f478e84e25c8f4889c89562e25d94e99164e260e26194899060e25e9281e25f8fcc88da8b48e26292f6e26390c596ab9542e264e265927497c5e267e2668eede26988eee26ce26a89d28c6de26b8d658d9295e4e26d9673e26f90cf896e89b888aae26ee270e2718ff5e2728a6ee2748c8a8b86e2758bf3e27690fa93cb90de8df3e2779282918be279e27be278e27a8c41e27c8c458b879771e27ee280894de2838a96e282e281e285e27de28697a7e287e2889af2e28ae289e28be28c97b3e28de8ed8fcde28ee28f8f7693b6e2909247e291925be2928ba3995e927c8eb18ac6e293e2a0e2968b88e295e2a2e2948fcee298e299934ae29a8a7d90799584e29c91e6e297e29be29d8df9e2a4954d94a493998bd8e2a3e2a194b3e29e927d939b939a8df4e2b6e2a6e2a8e2abe2ace2a9e2aae2a7e2a5e29f95cd89d3e2b3e2b0e2b5e2b4949396a58e5ae2aee2b7e2b2e2b1e2ade2af8ac7925c90fb94a0e2bc94a290dfe2b994cde2bd95d1927ae2b8e2bae2bbe2be8ec293c4e2c3e2c2e2bf9855e2c8e2cce2c9e2c5e2c6e2cbe2c099d3e2c7e2c1e2cae2d08ac8e2cde2cee2cfe2d2e2d194f4e2d397fa95ebe2d8e2d5e2d490d0e2d7e2d9e2d6e2dde2dae2dbe2c4e2dce2dee2df95c4e2e096e08bcc8c48e2e195b2908896aee2e297b19494916594538f6c88bee2e7e2e5e2e38a9f8fcfe2e8e2e6e2e4e2ece2ebe2eae2e9e2ede2ee90b8e2efe2f1e2f08cd09157e2f3939ce2f2e2f495b3918c8d66e2f597c6e2f7e2f8e2f9e2fa8e85e2fb8c6e8b8a8b49e34096f18d67e2fce34396e4945b95528f83e3428ed18d688e868b8995b4e341916696618df58e8792dbe34697dd8dd7e3479061e3498fd08daee3488f498cbc9167e344e34ae3458c6fe34de3518c8be34ce3558d69978d88bae3528b8be34fe350939de34ee34b8a4790e28ca6e357e354e356e3538c7091b1e358918ee365e361e35be35f8ef888dbe35ae362e3668d6a96d492d4e35ce364e359925de35e88bb96c8e35d8bd994ea918d97ce8f8fe38ee36790fce363e368e36a92f7e36de36995d28ac996c988dce36c97fbe36b898f93eae36ee375e36fe376e372949b8ec8e374e371e377e3708f6396448f6be373e380e37be37ee37ce381e37ae36090d194c9e37de37891408c718f4a90449155e384e386e387e383e385e379e382e38ae389969a8c4ae388e38ce38be38fe3918e5be38de392e393e394e39a935ae396e395e397e398e399e39be39c8acae39de39ee39fe3a0e3a1e3a2e3a3e3a4e3a6e3a5e3a7e3a8e3a9e3ace3aae3ab8ddf8c72927594b18f90946c94ebe3ad9cebe3aee3b09785e3afe3b2e3b19772e3b394fce3b4e3b7e3b6e3b5e3b88c5191418b60e3bce3b9e3bae3bde3bee3bb894889a5e3c0e3c1e3c297828f4be3c4e3c39089e3c5e3c6e3c78ae38acbe3c8e3c9967c9783977398568d6ce3cc8ed2e3cbe3cd8ea791cfe3ce8d6b96d5e3cfe3d0e3d1e3d2e3d38ea896ebe3d5925ee3d4e3d7e3d6e3d890b9e3d9e3da95b7e3db918fe3dce3dd97fce3e0e3dfe3de92aee3e19045e3e2e3e39857e3e4e3e5e3e7e3e694a393f7985d94a7e3e98fd19549e3eae3e88acc8cd28e8894ec8ca89662e3ede3eb8d6d8d6e88e78de6947888dde3f2925f947791d9e3f4e3f0e3f3e3eee3f196458cd388fbe3efe3f6e3f793b78bb9e445945c8e898bba90c6986596ace3f590d28b72e3f8e3fae3f9e3fb9245945d92afe442e441e3fc90749585e444e4438d6f9872e454e448e4498eeee4478d98e446e44a92b095a0914291dae44ee44fe44be44ce44d8d70e455e4519586968c9547e450e453e4529663e456e4579156e458e45ae45ee45be459945ee45ce45d89b0e464e45fe460e461919fe463e462e465e466e467906289e7e46897d58ea98f4c8e8a9276e469e46a8950e46be46ce46de46ee46f8bbb9da8e47090e3e4718ec9e47298aee47395dc8ada91438f7795918f4de4748d71e47594cae484e47791c794958cbde4769144e47892f8e47ae479e47ce47be47de480e47e8acde481e482e4838daf97c7e48590468990e486e487e48888f0e489e48a95878ec5e48c8a4888b0e48be48e946d906389d496468c7c8bdae48d89e88aa18991e49297e891db9563e49e89d5e49ce49ae491e48fe4908ee18bea929793cf8970e494e493e499e495e49896cee49789d68a9de49be49d8c73e4a1e4aae4ab88a9e4b288efe4a9e4a8e4a3e4a2e4a0e49f928391f9e4a5e4a4e4a791908c748960e4a68d729191e4b8e4b989d789ace4b6e4ace4b4e4bbe4b5e4b3e496e4b1e4ad8acee4afe4bae4b0e4bce4ae949c9789e4b7e4cde4c5909b8b658bdbe4c089d98fd2e4c38dd89370e4c895ece4bf89d88cd49548e4c9e4bde4c6e4d0e4c1e4c293b8e4c7e4c49647e4ca88dee4bee4cce4cb948be4d2e4dd8a9ee4e0e4cee4d3978ee4dc977497a892988a8b9592e4e2939f88afe4dbe4d79192e4d1e4d9e4de944b88a8e4d6e4df9598e4dae4d58fd38f4e8eaa96d69566e4e5e4eee4d88a978ff6e4e3e4e89193e4e4e4eb927ee4ec9775e4e18a57e4e7e4ea96aae4ede4e6e4e996489840e4f1e4f8e4f08ec1e4cf95cc96a0e4f7e4f6e4f2e4f38955e4f5e4ef92d3e4f488fc91a095c1e4f9e54094d7e4fc8fd48ec7e5428bbce5439599e4fbe4d4e4fa986e93a09593e54ae550e551e5449496e54ee546e548e552e547e54b899293e3e54ce54fe5459145e5498e4690648c4f96f296f78f92e556e554986de5539795e555e557e558e55be55993a1e55a94cbe54d8f93e55ce5619194e560e541e5629168e55de55fe55e9f509f41e564e5639796e1bae565e566e5678cd58b73e569997c8b9597b88bf1e56ae56b928ee56c93f888b889e1e571e572e56d8e5ce56e9461e56fe570e57ae574e577e573e575e5768ed6e57892608c758a61e57b8a5ee581e57ce58094b8e57de57e956794d8e58291fbe58ce58889e9e5869649e587e584e585e58ae58de58be589e5839277e59496a8e592e593e58ee590e591e58f90e49858e598e599e59f9049e59be59ee596e595e5a089dae59ce5a1e59de59a92b1e5979488e5a5975ae5a4e5a3e5ace5a6e5ae9786e5b1e5a8e5a9e5ade5b0e5afe5a7e5aae5bbe5b4e5b2e5b3e5b8e5b98a498b61e5b7e5a2e5b6e5bae5b5e5bce5bee5bde5c0e5bfe579e5c4e5c1e5c2e5c3e5c58c8ce5c7e5c68f4f8d739fa5e5c88f708a58e5c989718fd5e5ca8d74e5cb88df955ce5cc908ae5d3e5d0928fe5d1e5ce8bdce5cde5d48c5591dce5dae5d691b3e5d5e5d8e5cfe5d9e5db94ede5d7e5dce5de8cd1e5d288bfe5dd8dd997f4e5dfe5e0919597a0e5e19754e5e2e5e395e2e5e48dbe97a1e5e9e5ea8fd6e5e89787e5e5e5e790bb909ee5e6e5eb95a1e5ede5ec8a8c964ae5eee5fae5f0e5f1e5f2e5f3e5f7e5f8e5f6e5f4e5efe5f5e5f9e8b589a6e5fc8bdde5fbe641e640e643e642e6448f50e645e646e64790bc9776e64895a29465e649e64a8ca98b4be64b8e8b9460e64c8a6fe64de64f9797e64e9065e650e651e6528acfe653e654e655e6568a70e657e658e65989f09047e65ae65be65c8cbe92f9e65d8c769075e66093a2e65f8c50e65e91f58b4ce661e6628fd78c8de663964b90dd8b9696f39169e664906692908fd8e665e668e6698dbc91c0e6678fd9955de6668e8c8972e66d8c778e8e8e8d986ce66ce66b91468b6c98628a598fdae66ae66fe670e66e8cd6975f8e8f9446e67390be92619755e6768cea90bde672e6778cebe674e675e67190e093c7924e89db94ee8b6292b2e67ae678926b90bf8ad0e679907a97c8985fe67be68792b3e686e683e68be684e68092fae67ee67c97408e90e681e67de6858f948cbf91f89664897988e093a3e689e68893e4e68de682e68ce68e8caae68a8d758ed3e68f9777e692e695e6939554e6908bdee694e696e69ae697e699e698e69b8eafe69de69c9588e69f8c78e69ee6a0e6a18b63e3bf8ff7e6a28cece6a3e6a48e5d9dcce6a5e6a68f51e6a7e6a8e6a9e6aae6ab924ae6ace6aee6ad93a4e6af964ce6b0e6b1e6b2e6b393d88fdbe6b48d8b98ace6b5e6b6955ee6b7e6bfe6b8e6bae6b9e6bb9665e6bce6bde6bee6c08a4c92e595898de08d76956e89dd94cce6c38ad190d3e6c2e6c7929996e1e6c5e6c68b4de6c8948391dd94ef935ce6c4966689eae6ca984792c098648e91e6c991afe6da914793f6956fe6cd8e5e8e928fdc94858cabe6cce6cb958a8ebf9371e6cfe6d08d77e6cee6d1e6d2e6d491a1e6d38ae4e6d6e6d5e6d7e6d9e6dbe6dc90d48ecde6dd8a71e6de9196e6dfe6e0958b8b4ee6e192b4897ae6e28eef909691abe6e5e6e4e6e3e6ebe6e9e6e6e6e8e6e7e6ea8b97e6ee90d5e6ef8cd7e6ece6ed984892b59148e6f0e6f3e6f1e6f2977893a5e6f6e6f4e6f5e6f7e748e6fae6fbe6f9e6f892fbe740e744e741e6fce742e743e74ae74590d6e747e749e746e74c8f52e74be74de74ee751e750e74fe753e75296f4e755e754e756e757e759e7589067e75a8bebe75be75de75ee75fe75ce7608ed4e7618b4f8c528cace76293ee935de763e7668eb2e765e7648c79e7678a72e7698ddae768e771e76be76d95e3e76ae76ce770e76e8b50e76fe772947997d68f53e7739741e775e774e7789760e7778a8de776e77be77ae7799351e77ce77de77e8d8c8c44e780e781e7829068e7838eabe784e785999f999ee786e390e7879243904a945fe78895d392d28d9e92488949969890768c7d8bdf95d4e789e78be78a89de93f4e78c94979352e78d8f71e78f96c0e79ee791e79292c791de919793a6e7908b74e799e796e7a393a79280e79392fc9372e794e7989080948792ca90c0e79791ac91a2e79588a79841e79a91df8f549069e79ce79b88ede79d954ee7a593d9908b92788bf6e7a49756895e95d589dfe79fe7a0e7a1e7a293b9924288e1e7a6e7a7eaa191bbe7a88993916b8cad9779e7a9934b91988ed5e7aae7ad8f85e7ab914a914988e297c9e7af94f0e7b1e7b0e7aee2848ad2e78ee7b3e7b2e7b4975793df964de7b58ed7e7b6e7b7e7b8934088e88d789859e7bc8c53e7b9e7ba95948a7397588bbd9373e7bde7bee7bf9341e7c1e7c093d1e7c28f558ede947a92918ef0908ce7c3e7c4907ce7c5e7c6e7c7978f8f56e7c9e7c88d798d938e5fe7cc8f86e7cbe7ca91e78ced90c194ae8f58e7cd8fdde7d0e7cee7cfe7d2e7d18ff8e7d3e7d4e7d594ce8dd18edfe7d6e7d797a28f6496ec97cae7d88be0e7d99342e7dc8a98906ae7dae7db92de96748bfae7dee7dfe7dde7e193dd8a62e7e5e7e2e7e4e7e0e86ee7e397e98cd8e7ed9353e7e8e7ebe7e9e7eee7efe7e7e7f48994e7e694abe7ea8fde8d7a96678be28f6593ba914ce7f2e7ece7f196c192b6e7f3e7f0914be7f7e7f6e7f5964e8f9be7f895dd8973956592928b98e7fa8d7c8e4be7f9908d908ee840e8428ff9e841e8438bd195648ee09842e7fc8df6985ee845e844e846e7fb93e7937492d5e84b9262e847e8488c4ce84a8caee8498fdf8a99e84f8dbd919992c88a5ae84de84e92c1e84ce850e856e859e858934ce851e852e855e8578bbee85ae854e853e85ee85fe860e85de85c8fe093a8e85be864e862e863e86191f6e865e866e8688ad3e86796f8e873e869e86ce86ae86be86de86fe870e871e874e872e875e877e87692b796e5e878914de87995c2e87a8a4a895b8ad58ad4e87be87ce87de87ee8808ad68a748d7d94b4e882e881e883897be886e885e884e887e88a88c5e888e88ce88be88ee88de88f93ace890e891e893e892958ce894e8958de3e896e8979668916a88a291c9e898958de89be8998d7ee89a8cc095c3e89de89fe89ee8a0894090778f9c8ad7e8a19486e8a38941e8a292c297cb93a9e89c97a48caf977a8bf797b28c4791e0e440e8a48a4b908f8a75e8a6e8a7e8a58c848ddb8fe1894297d7e8a9e7ace8a8e8ace8aae8abe8ade8ae97eae8afe8b090c794b9909d8ae5975989eb8f578cd9e8b3e8b28e93e8b4e8b18e47e8b8e5ab99d49097e8b697a393ef894a90e18eb495b5895f97eb978be8b993648ef9e8bae8bb906be8bc97ece8b7e8bee8c0e8bfe8bde8c1e8c2919a89e0e8c396b6e8c4e8c598499e50e8c6e8c7e8c8e8cce8c9e8cae8cbe8cd90c296f590c3e8ce94f1e8cfea7296cae8d0e8d1e8d28a76e8d49078e8d58c43e8d6e8dae8d8e8d98a93e8d7e8dbe8dc88c6e8dde8de8fe2e8df8b66e8e2e8e1e8e0e69195dae8e3e8e4e8e5e8e6e8e7e8e88ad8e8e9e8ea9442e8ec89b9e8efe8ee89438bbf95c592b88da08d808f87907be8f1e8f097618ae694d093da909c97cc8c7ae8f4e8f3966a93aa896fe8f5e8f29570978ae8f6e8f7e8f991e88a7a8a7be8f88ae78cb08ae8935e97de8cdae8fae8fbe8fce940e942e9419597e943e944e945e946e948e947e94994f2e3ca90488b51e94ae94b99aa9f5a94d188f988b98e94964f8ffce94c96dde94d977b89618e60e94e89ece94fe950e952e953e955e951e9548ad9e956e957e958e959e95ae95ce95be95ee961e95de95fe960e9628bc08ef1e963e9648d81e9658a5d946ee966e967927993e9e968949d91ca89778bec8bed9293e96d8bee89ede96ce96ae96be969e977e96ee96fe970e971e973e9728f78e974e9768b52e975919b8cb1e97891cbe97993abe97ae980e97de97ce97ee97be982e981e9848bc1e983e985e986e988e987e989e98be98a8d9ce98ce98d8a5be98ee98f9091e990e991e992e9938d82e994e995e996e997e99894afe99a9545e99be999e99de99ce99ee99fe9a0e9a1e9a2e9a3e9a4e9a5e9a6e9a7e9a8e9a9e9aae9abe9ac9f54e9ade2f68b538a408db0e9afe9ae96a3e9b1e9b2e9b0e9b39682e9b48b9b9844e9b5e9b788bce9b895a9e9b6e9b9e9bae9bbe9bce9bd968e8e4c8df8914ee9bee9c1e9bfe9c28cefe9c0e9c3e9c4e9c5e9c98e4991e2e9cae9c7e9c6e9c88c7ee9cee9cde9cc88b1e9d8e9d4e9d5e9d1e9d7e9d38a82986be9d6e9d2e9d0e9cfe9dae9dde9dce9db9568e9d988f1e9dee9e08a8fe9cb8956e9e2e9e1e9df924c969097d8e9e3e9e4e9e5e9e6e9e792b9e9e894b5e9ede9e9e9ea965096c293cee9eee9ef93bce9ece9eb89a8e9f7e9f68995e9f4e9f3e9f18a9be9f08eb089a78d83e9fae9f9e9f8e9f5e9fbe9fcea44ea43ea45894cea40ea418d9496b7ea429651ea4aea46ea4bea48ea478c7bea4cea4dea4eea49e9f2ea4f92dfea53ea54ea52ea51ea57ea50ea55ea56ea59ea58ea5bea5cea5d9868ea5a91e98debea5eea5fea60ea61ea628cb2ea63ea648eadea65ea66ea67ea68ea6bea69985bea6a97edea6c97d9ea6d949eea6eea70ea71ea6f8d8d96cb96839bf59f80969b89a9ea738b6fea74ea75ea768d95ea77e0d296d991e1ea78ea7aea79ea7bea7cea7dea7eea80ea81ea82ea83ea84ea85ea86ea87ea8893438cdbea8a916cea8bea8c9540ea8dea8ee256e6d8e8ebea8fea90ea92ea93ea9497eeea91ea95ea96ea98ea97ea9aea9bea9997b4ea9cea9de273ea9e814981948190819381958169816a8196817b81438144815e824f82508251825282538254825582568257825881468147818381818184814881978260826182628263826482658266826782688269826a826b826c826d826e826f8270827182728273827482758276827782788279816d815f816e814f8151814d828182828283828482858286828782888289828a828b828c828d828e828f8290829182928293829482958296829782988299829a816f8162817000a100a200a300a400a500a600a700a800a900aa00ab00ac00ad00ae00af00b000b100b200b300b400b500b600b700b800b900ba00bb00bc00bd00be00bf00c000c100c200c300c400c500c600c700c800c900ca00cb00cc00cd00ce00cf00d000d100d200d300d400d500d600d700d800d900da00db00dc00dd00de00df8150818f", "g": "------------a1eca1a7----a1e3a1c0--------a1c1a1c2a6a1a6a2a6a3a6a4a6a5a6a6a6a7a6a8a6a9a6aaa6aba6aca6ada6aea6afa6b0a6b1a6b2a6b3a6b4a6b5a6b6a6b7a6b8a6c1a6c2a6c3a6c4a6c5a6c6a6c7a6c8a6c9a6caa6cba6cca6cda6cea6cfa6d0a6d1a6d2a6d3a6d4a6d5a6d6a6d7a6d8a7a7a7a1a7a2a7a3a7a4a7a5a7a6a7a8a7a9a7aaa7aba7aca7ada7aea7afa7b0a7b1a7b2a7b3a7b4a7b5a7b6a7b7a7b8a7b9a7baa7bba7bca7bda7bea7bfa7c0a7c1a7d1a7d2a7d3a7d4a7d5a7d6a7d8a7d9a7daa7dba7dca7dda7dea7dfa7e0a7e1a7e2a7e3a7e4a7e5a7e6a7e7a7e8a7e9a7eaa7eba7eca7eda7eea7efa7f0a7f1a7d7a95ca844a1aca1aea1afa1b0a1b1--------a845a1ada1eba1e4a1e5a1f9----a1e6----a1fba1fca1faa1fd------------------------a1ca--------a1cca1d8a1dea1cfa1c4a1c5a1c9a1c8a1d2----a1e0a1dfa1d7a850a1d9a1d4a851a852------------------------a1cda1d0a9a4a9a5a9a6a9a7a9b0a9b3a9b4a9b7a9b8a9bba9bca9bfa9c0a9c1a9c4a9c7a9c8a9c9a9cca9cfa9d0a9d3a9d4a9d7a9d8a9dba9dca9dfa9e0a9e3a9e6a9efa1f6a1f5a1f8a1f7a88ba88ca1f4a1f3a1f0a1f2a1f1----a1efa1eea1e2a1e1------------a1a1a1a2a1a3a1a8a1a9a965a996a1b4a1b5a1b6a1b7a1b8a1b9a1baa1bba1bea1bfa893a1fea1b2a1b3----a4a1a4a2a4a3a4a4a4a5a4a6a4a7a4a8a4a9a4aaa4aba4aca4ada4aea4afa4b0a4b1a4b2a4b3a4b4a4b5a4b6a4b7a4b8a4b9a4baa4bba4bca4bda4bea4bfa4c0a4c1a4c2a4c3a4c4a4c5a4c6a4c7a4c8a4c9a4caa4cba4cca4cda4cea4cfa4d0a4d1a4d2a4d3a4d4a4d5a4d6a4d7a4d8a4d9a4daa4dba4dca4dda4dea4dfa4e0a4e1a4e2a4e3a4e4a4e5a4e6a4e7a4e8a4e9a4eaa4eba4eca4eda4eea4efa4f0a4f1a4f2a4f3a961a962a966a967a5a1a5a2a5a3a5a4a5a5a5a6a5a7a5a8a5a9a5aaa5aba5aca5ada5aea5afa5b0a5b1a5b2a5b3a5b4a5b5a5b6a5b7a5b8a5b9a5baa5bba5bca5bda5bea5bfa5c0a5c1a5c2a5c3a5c4a5c5a5c6a5c7a5c8a5c9a5caa5cba5cca5cda5cea5cfa5d0a5d1a5d2a5d3a5d4a5d5a5d6a5d7a5d8a5d9a5daa5dba5dca5dda5dea5dfa5e0a5e1a5e2a5e3a5e4a5e5a5e6a5e7a5e8a5e9a5eaa5eba5eca5eda5eea5efa5f0a5f1a5f2a5f3a5f4a5f5a5f6----a960a963a964d2bbb6a1c6dfcdf2d5c9c8fdc9cfcfc2b2bbd3ebd8a4b3f3c7d2d8a7cac08146c7f0b1fbd8a98149814bb8f6d6d0814fb4aed8bccde8b5a4d6f78153d8af8156c4cbbec3d6aed5a7baf5b7a6815bb9d4815cb3cbd2d2bec5c6f2d2b2815fc2d2c8e9c7ac81778179817cc1cbd3e8d5f9817ecac2b6fed3dad4c6bba5cee5beaed8a88183d0a981848186d8bdd9efcdf6bfbabdbbbaa5d2e0bae0cfedbea9cda4c1c1818ad9f1818dc8cbcab2c8cad8ecd8c6c6cdb3f0bdf1bde9c8d4b4d38196d7d0cacbcbfbd5ccb8b6cfc9d9dad8f0c7aab4fac1eed2d481a181a2d1f6d6d9bcfebcdbc8cec6f3d8f8d2c1cee9bcbfb7fcb7a5d0ddbbe181ba81bbb2aeb9c0b0e9c1e6c9eccbc5cbc6d9a4b5e8b5ab81d0cebbb5cdd7a1d7f4d3d3cce5baced9a2d3e0d8fdb7f0d7f7d8fed8fac5e5d1f0b0dbbcd181e3d9a5d9acd9aecab9d9a981edb3dec0fdcaccd9aad9a781f681f7b9a9d2c0cfc081fd82418242ceeabaeec7d68248b1e38253b4d9b6edbfa1d9dec0fed9b8825dcbd7b7fdd9b58261b1a3d9b9d0c5d9b682648265d0deb8a9d9bd826c826dd9bab0b3d9c28279827a827d8280b1b6d9bf8283b5b9bef38286baf2d2d0bde8b3ab828d828ed9c5beebd9c6d9bbc4df8290d9bed9c18298829bd9c8bcd9d9ca82a5c6ab82a9d9c982aed7f6cda3bda1d9cc82c682c882c9c5bc82ca82cebffeb8b5b0f882dc82e382e482e5b4df82f2b0c182f782f882f982fb834183458348834c834d8350cff183538357d9d2c1c5835e83638365c9aed9d4d9d7bda98372c6a783788379837a837c8380c8e58389838a838b838d838f8394c0dc839e83a683ab83ae83af83b0b6f9d8a3d4cad4aad0d6b3e4d5d783b4cfc8b9e2bfcb83b6c3e283b783b983bacdc3b5b3b6b5bea4c8ebc8ab83c983cab0cbb9abc1f9d9e2b9b2b1f8c6e4bedfb5e4bce6bcbdd8e7c4da83d2c8bd83d4b2e1d4d983d783d883d9c3b083dac3e1daa2c8dfd0b4b9dadaa3d4a9daa483e383e583e683e7d9fbb6acb1f9d9fcb3e5bef683eabff6d2b1c0e4d9fdc6e083f3d7bcc1b9b5f2c1e883f683fdc1dd8443c4fdbcb8b7b28449844a844c844dc6bebbcb8450dbc9d0d7cdb9b0bcb3f6baaf8454b5b6c8d08455b7d6c7d0d8d7bfaf8458d8d8d0cc845dc1d0b3f5c5d084658467c0fb8468b9ceb5bdd8dad6c6cba2c8afc9b2b4ccbfccccea84718474cff78477d8ddc7b08479ccdec6ca8482d8de84878488b0fecaa3bcf4b8b1848f8490b8ee849184928493d8e2bdcb849d84a1c5fc84a284a684a984aa84abc1a6b9a6bcd3c1d3d6fac5acbdd9dbbedbbfc0f884ba84bb84bf84c2dbc084c5b2aa84c8d3c2c3e384cdc0d584d384d4bfb184d584d984dac4bc84db84dd84dec7da84e084e184eb84ec84ee84f1d9e8c9d7b9b4cef084f584f6b0fcb4d2d0d9d9e9decbd9ebd8b0bbafb1b1b3d7d8ced4d1bdb3bfefcfbbb7cb855285548556855bc6a5c7f8d2bdc4e4855ecaaec7a7d8a68561c9fdcee7bbdcb0eb8564b1b0d7e4d7bf8566c4cf8567b2a9b2b7b1e5d5bcd8d4dae0d8b4c3aed3a1cea3bcb4c8b4c2d1beedd0b68573c7e4b3a7b6f28585c0e5baf1d4ad858bd8cacfc3b3f8bec78592d8cb85948597dbccc8a5b2ce85a2d3d6b2e6bcb0d3d1cbabb7b485a7cae5c8a1cadcd0f0c5d1dbc585b185b2bfdab9c5bee4dfb6dfb5d6bbbdd0d5d9b0c8b6a3bfc9cca8dfb3cab7d3d2d2b6bac5cbbe85b5d3f5b3d4b8f7bacfbcaab5f585bccdacc3fbbaf3c0f4cdc2cff2befdc1dfd2f7b7cdb7f1b7d4baacccfdbfd4cbb185c8cefcb4b5cec7baf085cbcee1d1bd85ceb4f4b3ca85d2b8e685d585d785dbd6dc85e285e8dfc9ceb6bac7dfcedfc8c9ebbaf4c3fcbed7dfcdc5d8d5a6bacdbeccd3bdb8c0d6e48640dfe58641d7c9e5ebd2a7bfa98644bfc8cfcc864ad1ca864bb0a7c6b7dfd3bae5cddbb9fed4d5865186548655b8e7c5b6c9dac1a8bfdecff8d5dcb2b8dfec8668cbf4b4bddff1ccc6dfed8673cadbcea8b3aae0a686888689cdd9868dd7c4868fc9cc869386968699e0a2869be0a886a086a5e0b4cce4e0b1bfa6e0abc9c6c0aebaedbab0e0a9b4ade0b986becfb2bac886c0e0b0d0fa86c886c986ca86cb86cc86ce86d086d3e0c4d0e186dde0c186e8cac8e0b5cbc3e0cde0bb86f6cbd4e0d58740bcce8749874b874cd0eac2ef8757875bd6f6b3b0d7eccbbb87608767e0e1d2ad87728779e0e4c6f7d4ebe0e6cac9878a878d878f8793e0e38798879bcce787a287ae87b087b287bb87c087c2bdc087ca87cb87cc87cd87d287d787da87dce0ed87dfc7f4cbc4bbd8d2f287e287eac0a787ec87ede0f2b9ccb9fae0f387f3c6d4e0f4c8a6e0f687f887fa87fc8840884188448846e0f7cdc188518852d4dab9e7b5d88859885adbdfd6b7dbe0bef9b7bbbfb2bbb5d7f8bfd3c6c2c0a4ccb9dbe1c6ba887db4b988828883d0cddbf2dbf3b9b8d4abdbec8897889a889c88a7b0a388abc2f1b3c7dbf888b4c6d288b588b8d3f2b2ba88bcdbfa88ccc5e0bbf988cedca5ccc388d4b6d188d7dca1b6e9dca788e5b1a4b5ccbfb088f2d1df88f388f6b6c288fb88fe89428943894b894ccbdc8950cbfe8954ccc189558956c8fb895d8963ccee8968896a896d8971dbd3beb3cafbc4b98988898bd0e6c4ab89968999899e89a389a489a589a689a8b1dadbd589af89b289b4dbd689bababe89bd89be89bf89c289c489c5c8c089cacabfc8c9d7b389d1c9f989d289d389d6d2bc89d889d989da89dbe2ba89e489e5cfc489e9cfa6cde289eed9edb6e089efd2b989f4e2b7b4f3ccecccabb7f289f8d8b2d1ebcaa789fad2c4bfe48a41d1d9c6e6c4ceb7eebffcd7e08a4ac6f5b1bcdec8ccd7decadec9b5ecc9ddb0c28a578a588a598a5a8a5c8a5ec5aec5abbce9bac3e5f9c8e7e5facdfdc8d1e5fbbccbd1fdc3ee8a778a79e5fecdd7b7c18a81e6a7c3c3c6dee6aac4b78a97cabcbde3b9c3d0d5ceaf8a9ed2a6bdaac0d18aa6d2cc8aa98aaa8ab4d2f6d7cbcdfecddee6b3e6b6c4ef8ac9c4c8beeac9efb6f0c3e48ad88adbc8a2e6bde6b98ae4c6c5cdf1bbe9e6be8b44c0b78b48d0f6c3bdc3c4e6c28b8b8b8ce6c5bcdec9a9bcb58b96cfd38b9ae6ce8b9eb5d5e6cce6cfc4db8bb88bb9e6d28bc88bc9e6d48bdd8be58be78bebe6d58bef8bf6e6d78bfa8bfcd7d3e6ddbfd7d4d0d7d6b4e6e6dad8c3d7ced0a2c3cfbcbeb9c2e6dbd1a7baa28c4fcaebe5eee6dcb7f58c57c8e6e5b2cbfcd5acd3eecad8b0b2cbcecdea8c60baeae5b4d7dab9d9d6e6b6a8cdf0d2cbb1a68c67bfcdd0fbcad2e5b6bbc28c6dd4d7baa6d1e7cffcbcd2e5b7c8ddcbdebcc58c77bcc4d2fac3dcbfdc8c79b8bbc3c2baaed4a28c818c88c7dec4afb2ecb9d18c8be5bbc1c88c8d8c8ed5af8c8f8c91e5bce5be8c978c998c9ab4e7cbc28c9dcad9b7e28c9fc9e48ca1bdab8ca28ca3cebed7f08ca48ca68ca7d0a1c9d98caabce2c9d08cb0deccd3c88cb48cb8becdcaacd2fcb3dfe5eac4e1bea1ceb2c4f2bed6c6a8bed38cc3c7fcbdeccedd8cc6cabac6c1e5ecd0bc8cc8d5b9caf4cdc0c2c58cd3c2c48cd9e5f8cdcdc9bd8ce0d2d9e1a7e1aae1afb2ed8cf98cfed1d2e1b6e1b5e1b7d4c08d46e1bab0b68d498d4a8d4b8d4f8d51d6c58d67cfbfb6eb8d6bd3f8c7cd8d6fb7e58d758d79befe8d7bb3e78d86c6e98d8bb4de8d8ed1c28d8f8d908d918d92e1c88d958d98b1c0e1d2c7b68db78db98dbb8dc3e1d4e1cde1cf8dd58dd7e1d68de48de78deb8dec8df0e1d88e418e4b8e4de1da8e588e5a8e5b8e668e69cea18e6e8e6f8e72e7ddb4a8d6ddd1b28e7ab9a4d7f3c7c9bedeced7b2eebcbad2d1cbc8b0cd8e81cfef8e86d9e3bdedcad0b2bcb7ab8e8ecfa3e0fbccfbe0f9d6e3b2afb5db8e9b8e9fcfaf8ea18ea28ea48ea7e1a1b3a3c3b18eac8eaee1a2b7f98eb0bbcf8eb6e1a3c4bb8ebd8ec3e1a6b4b18ec58ec6b8c9c6bdc4ea8ed4b2a2d0d28ed6e7dbbbc3d3d7d3c48ed7b9e38ed88edad7afb1d3b4b2d0f2b5d7e2d2b5eab8fdb8aee2d4b6c8d7f98eeccda5e2d6cafcbfb5d3b98efa8efb8efc8f42c1aec0c88f478f48c0aac1ce8f4ee2dc8f508f528f538f548f558f56e2dd8f5b8f5d8f618f628f64dbc8d1d3cda28f66bda88f688f69dec3d8a5dbcdc6fac5aa8f6eb1d7dfae8f6f8f70cabd8f72dfb1b9ad8f74d2fd8f75b8a5baebb3dab5dcc3d6cfd2bba1e5f3e5f4cde4c8f58f888f8a8f8be5f68f8e8f908f978f998f9b8f9d8f9fb5b1e5e8e5e78fa18fa4d2cde1ead0ced1e5b2cab1eb8facb1f2c5edd5c3d3b0e1dce1ddd2dbb1cb8fb7cdf9d5f7e1de8fb8beb6b4fde1dfbadcbbb2c2c9e1e1d0ec8fbdcdbd8fbeb5c3c5c7e1e38fc48fc6d3f9e1e58fcdd1ade1e6cea28fd48fd58fd8e1e8bbd5d0c4b1d8bcc9c8cce2e2d6becdfcc3a68feae3c3d6d2e2e8bfec8ff5b3c0c4eee2eed0c3baf6b7ded4f5e2f39044c5adc5c2b2c0e2efe2f2c1afcbbcb5a1e2f9bcb1e2f1d0d4d4b9e2f5b9d6e2f6c7d39053905beda5e2fecad190619065c1b5bbd0bfd6bae3cba1eda6eda390729073bbd6eda7d0f49075badeb6f7e3a1b6b2ccf1b9a7cfa2c7a1907b907c9080e3a7c7c4cfa49087e3a9bab7e3a8bbdae3a3908ee3a4e3aacef2d3c6bbbcd4c3909790989099b1af909ce3b2909d909ebcc2b5bf90a2c7e9e3b090aabbf390b3e3afe3b1cfa7cea9bbdd90ba90bcbee5b2d2b6e890c0cfebe3b7bbcc90c3c8c7d0ca90c5e3b8b3ee90cbeda9d3fad3e4edaae3b9d2e2e3b5d3de90dbb8d090dfc0a290e290e590ed90f590f690f7d4b890fa90fc9140b4c8e3bb9142bbc59143c9f79147c4bd914b914c914dedab9151c2fd91549156bbdbbfae915a915d915ecebf915f91619162e3bc9163bfb6916a916e91739176d4f7917a917be3be918091839184918de3bfedac9191e3bd91939197919b919ebab691a591a891a9d0b891aab0c3edae91ab91ac91af91bfc5b391cd91cf91d091d191d291d491d691d791d8dcb291d9b8ea91e0ceecd0e7caf9c8d6b3c9ced2bde491e2bbf2c6ddeaa991e591e6eaaaeaac91e9bdd8c2be91ef91f091f2b4c1b4f791f591f8b7bfcbf9b1e2c9c8ece8ece9cad6b2c5d4fab4f29242cdd0bfb89249924bbfdb9250b0e79251b7f6c5fab6f3d5d2b3d0bcbc925b925cb3adbef1b0d1d2d6cae3d7a59267cdb6b6b6bfb9d5dbc5d79269926bc5fbcca7b1a7b5d6c4a8ded3d1bab3e9b7f7b5a3b2f0c4b4c4e9c0added4b0e8c5c49282b9d59283bedccdd8b0ceded6bed0d7bed5d0b0dd928592879288c0a8cac3ded7d5fcb9b0c8ad928eded9bfbdcab0c4c3b3d6b9d2d6b8eafcb0b4929accf492a4d0ae92a7b0a4b4ecd5f1cda6cdec92b692b7d7bdb0c6bab4c4f3bee8b2b692c392c8c5f592cedee692d0bedd92d4b4b7bddddee0c4edcfc692dfcadab5f4d5c6dee1cccdc5c5d2b4bef292ec92f0c2d392f1ccbdb3b8bdd3bfd8cdc6d1dab4eb92f4dee492f7dee292f892fbdef292fe9342deeddef1c8e0c3e8cce1b2e5d2be93509351ced5b4a7bfab935dd4aedede9365936b9370b2abb4ea93759376cbd1def99382b0e1b4eee5ba938cd0af93929394939ad5aab4ddc4a693b493bbc3fedfa193c493c6c8f693cfcbba93d3d7b2b3b793dcc1c393e1b2a5b4e9d7ab93e493e893e9bab393edc0dec9c393f1b2d9c7dc93faeba293fe94449445dfaa9446b2c19448944d94509452945394559457945b945e945fc5ca9465c8c19479947a948194829487bef09488d6a7eab7ebb6cad5948ed8fcb8c4b9a5b7c5d5feb9cad0a7949bc3f4bec8ebb7b0bd94a194a2bdccb1d6b3a8b8d2c9a2b6d8beb4cafdc7c3d5fb94b3b7f394b594bf94c0cec494c494c5b1f394c8ecb3b0dfb6b7c1cff5fad0b1d5e5ced3bdefb3e2b8abedbd94d8b6cfcbb9d0c294e0b7bdecb6caa9c5d4ecb9ecb8c2c3ecb7d0fdecbad7e5ecbcc6ec94f394f5cede94fabcc8c8d5b5a9bec9d6bcd4e7d1aed0f1bab5cdfa9546b0baeabec0a5954eeabbb2fdc3f7bbe8d2d7cef4955bd0c7d3b3b4bac3c1d7f2d5d1cac7eac4eac7eac6d6e79570eacb9572bbce95739578bdfaeaccc9b995839584eac99586ceeebbde9589b3bf958ac6d5beb0cefac7e7bea7d6c7959a959bead1cfbe959e959f95a3caeec5afb0b595aaead495b395b795bac4bab1a995c5e5df95c8ead595cc95cf95d295d495e1caef95e4ead7c6d895e7ead8ead9d4bbc7fad2b7b8fc95f6eac295f8b2dcc2fc95fbd4f8cce6d7ee95fed4c2d3d0c5f3b7fe9646cbb7ebde964ac0cacdfbb3af964fc6daebfc9656c4beceb4c4a9b1bed4fd9658d6ecc6d3965c965d965ebbfad0e096639664b8cbc9bcc0eed0d3b2c4b4e5e8bcd5c89670b6c5e8bdcaf8b8dcccf5967496759676c0b4e8c2babcb1adbddc967ceabde8c3e8c6e8cbe8cccbc9b0e59688e8c1cdf7e8ca968ccef6d5edc1d6c3b6b9fbd6a696989699cae0969b969cbfdde8d796a1bcdcbccfe8db96a2e8deb1fa96ac96b096b4b0d8c4b3b8ccc8bec8e1e8cfe8d6e8d8d7f5e8dc96bc96bee8d1bced96c3bfc2d6f9c1f8b2f196c596cb96cdcac196cf96d096d1cba8c6dcc0f596ddd0a396e0e8f2d6ea96e7e8e096eebacbb8f9b8f1d4d4e8eee8ecb9f0ccd2bff2b0b896f6e8e4cda9c9a3bbb8bddb96fc974097419743b5b5e8ede8f5cdb0e8f697549755c1bae8e8c3b7975fe8f4e8f79764b9a3976a976c976e976fc9d2c3cecee0c0e6cbf3ccddd0b59779cae1e8f3977c9780978197839789978bc3de978ec6e5b9f7b0f49795d7d89797bcacc5ef979dccc4979ee9a697a3c9ad97aa97abe8feb9d797b5e9a497b8d2ce97bbe9a397bed6b2d7b597bfbdb797c797c897c997ca97cd97ce97cf97d097d197d397d5d2ace9b297dee9a9b4aab4bb97ee97f7d0a897f897fbb3fe97fde9acc0e3e9aa984098419847e9ae9849e8fa984a984d984e984fbface9b1e9bac2a5985398549856b8c59859985c985fc0c6e9c5e9bbb0f19869e9bc9873e9c19876c1f1e9bd98809881e9c298849888e9c3988be9b3988ce9b6bbb19890989498959898989998a098a198a4e9cae9ce98b098b2b2dbe9c898b798bab7ae98bf98c098c698c798c8e9cb98cb98cd98d0d5c1c4a398d298d398d8bae198d998dce9d498e198e398e498e5e9d7e9cfc7c198ef98f2e9d9b3c89943cff09945994899539959995eccb4cfad996ae9d5e9dce9de9975e9d1997a997b9982c3ca99849989998e999199979998999999a799a999b099b199b499b599be99c099d099d199da99db99e099e899ec99f399f5c7b7b4ced0c0c5b7d3fbeca49a47eca5c6db9a4abfeeeca6d0aac7b8b8e89a559a579a5a9a5beca89a619a659a67d6b9d5fdb4cbcee49a69cde19a6e9a729a739a77b4f5cbc09a7b9a7cd1eae9e5b4f9d1b3cae2b2d0e9e89a86d6b39a889a8c9a91e9ec9a979a9b9a9d9a9eecafc5b9b6ced2f39aa29aa39aa4b5ee9aa7d2e39aaacee3c4b89ab0b6bed8b9b1c89ab3c3ab9ab8bac19ac2ccbaeba59ad6cacfc3f1c3a5c6f89addb7d59ae2ebb3cbae9aead3c09aefcda1d6adc7f39af8cfabc9c7bab99b41c8eab9afbdadb3d89b42e3e8cdf4ccadbcb39b4d9b51c6fbb7dac7dfd2caced6c9f2e3e79b5ae3e59b5dedb39b5fc9b39b62c5e6c3bb9b67c4adbedae3fbbad3b7d0d3cd9b70d6ced5d3b9c1d5b4d1d89b72d0b9c7f6c8aab2b4c3dae3fcb7a8e3f49b80b7ba9b83c5ddb2a8c6fcc4e0d7a2c0e1e3fdcca9e3f3d3bed1f3e4a3c8f7cfb4e4a8c2e5b6b49ba2bdf29baabae9e4aad6dee4b2e4ad9bb09bb2bbeec7a2c5c9c1f79bb7c7b3d5e3bfa3e4bae4bd9bc4c6d6bac6c0cb9bc9b8a1d4a1baa3bdfe9bd1c4f9cffbd3bfcfd1e4b8cce99be6ccce9be8d1c4d2babaadbad49bf6b5ede4c0cffde4bfc1dccccacae79c449c47ccd4e4c8e4c1b5add3d9e4c69c519c53d2f9b4e3bbb4c9eeb4be9c59bbecd1cd9c5cccedc7e59c669c679c68d4a89c699c6c9c6d9c6fe4be9c70d3e59c73c7feb6c9d4fcb2b3e4d79c75cec2e4cd9c79cebc9c7ab8dbd3cec3ec9c86c5c89c90cdc4e4cfbafecfe6d5bfe4d29ca5e4d0e4ce9cab9cae9cb2cde5caaa9cba9cbc9cc2e4e7d4b49ccae4dbc1ef9ccfe4e9d2e7e4dfcfaacbdde4d1c8dce4e3c4e7e4e1e4e89ce69ce79cead7cc9cecbbacd7d2cccfebf89cf6d6cd9cfb9cfe9d42b5ce9d469d479d4c9d4d9d4fc6afc6e1e4f5c2a99d5bc0ecd1dde4eec4ae9d689d69c2fe9d6ecafe9d719d75d1fa9d7b9d7d9d829d8dc5cb9d93c7b19d959d99c1caccb6b3b19da19da2e4f3e4fae4fde4fc9dad9dae9dafb3ce9db2c5ec9db89dbed4e89dc89dc99dce9dd5b0c4e5a3bca49de1e5a59de29de59df09df19df49df79dfae5a9e5a69dfd9e459e46e5a7e5aa9e499e4b9e4e9e529e569e599e619e639e67c6d99e6c9e6fe5abe5ad9e729e739e749e7a9e7b9e819e859e879e91b9e09ea29ea99eb3bbf0b5c6bbd2bec4d7c69ec4c2afb4b6d1d7b3b4d6cbbee6ccbfc5dabebcb1fed5a8b5e39ee9c1d29ef19ef5c0d39f41d1cc9f4bc5ebb7e9d1c99f67b1bab7d99f6a9f6fbdb9c8bb9f869f92bbcdbce59f9b9f9c9f9f9fa6c3ba9fa8ece3d5d59fa99facd6f3c9bfcfa89fc1d0dcd1acc8db9fcbcef5caececd9b0be9fe1ece49febc8bc9ff49ff5c1c79ffb9ffdecdcd1e0a041a049ecdbd4efa04eecdda053a054dbc6a05becdea060a061a064b1aca071a074a080ece0d7a6c5c0a08eebbca091bef4b8b8a094d8b3a095cbaca096e3dda097a09dc6acb0e6a0a0c5c6ebbaa0a9d1c0c5a3eaf2c4b2c4b5c0cec4c1ceefc9fca0b9ccd8a0bfeaf5cfacc0e7a0c0a0c4eafba0cea0d7a0d9a0dec8aeb7b8a0e5d7b4d3ccbff1e1f0b5d2a0f0e1f2bafce1f4b9b7bed1a0febaddbdc6aa43e1f7b6c0cfc1e1fac0eaaa4dc0c7aa4ee2a5b2fee2a2c3cdb2c2e2a7aa64e2abd0c9d6edc3a8cfd7aa6cbaefaa71e9e0bbabd4b3aa7aaa7baa84aa85e2b1aa95aa9aaa9caa9fab40ab43ab46ab48ab49d0fec2cad3f1cdf5bec1cde6c1e1e7e9b2a3e7eae7e6e7ecc9bad5e4ab82e7f3d6e9e7edab95b0e0ab98ab9bac40ac46c7f2c0c5c0edc1f0d7c1e7faac69c1d5c7d9c5fdc5c3ac6dac71e8a3e8a6e8a7baf7e7f8e8a4c8f0c9aaac8aac8dac8eac93ac94ac98b9e5ac9bd1fee8aac1a7e8b0e8b1ad5de8b5ad68ad74ad82ad87ad8bb9cff0adc6b0b0eacddfad97ad99cecdad9ead9fada0c6bfb4c9ae42ae4cd5e7ae4dae54ddf9ae55eab5eab6ae59b8cac9f5ccf0ae5ec9faae62c9fbae64d3c3b8a6f0aeccefd3c9bcd7c9eac4d0b5e9eeaebbadae6bae71ae72ae74ae75eeb1bde7ae76ceb7ae78c5cfc1f4dbceeeb3d0f3ae80ae83ae85ae87c2d4c6e8ae88ae8ab7acae8bae8dae90ae92b3ebae94ae95bbfbe7dcae9dbdaeaea0af41af42f1e2af45cae8d2c9f0dbbecef0def0e0bdead2dff0e5c6a3f0e1b4c3f0e3d5eeccdbbed2bcb2f0e8f0e7b2a1d6a2c8acf0ead1f7d6ccbadbb6bbaf64cdb4c6a6c1a1f0ebaf6cccb5af71af72b3d5af77f0f3af7af0f4b4e1af81af82af83cec1f1a4af8ff1a3c1f6af91f1a7d5ceaf9caf9fb041b042b043b0a9b04bf1b1b04ff1b0b056b057b05bb05cb05db05eb05fb062b064b068b9efb06bb5c7b06cb0d7b0d9b06eb070b5c4bdd4bbcaf0a7b8def0a8b077f0a9cdeef0aab07dc6a4b092f1e5b096b097b098b099c3f3d3dbb0a0c5e8d3afd2e6eec1bad0b8c7b5c1caa2b149b14bc3cbb14db14fb150eec2b152b155c4bfc3a4d6b1cfe0b15fb6dccaa1edededf0edf1c3bcbfb4b168b174b177d5e6c3dfb17ab17bedf6d1a3beecedf8ccf7d1dbd7c5edfbedfdbea6cbafb6bdeea2c4c0edfebddeb6c3d8baeea3b25fcfb9eea8b26deeaac6b3cbb2b274eeabcdabb27ab27dd5b0b280eeadf6c4b289dbc7b4a3b29ac3acf1e6cab8d2d3d6aaeff2bed8b6ccb0abb343caafb34dc9b0c6f6c5f8d1d0b35ab35eedc6edced5e8b368c6c6edc2b36db9e8cff5c1f2d3b2b38eb391b393c5f0b39eb442edd6c2b5b0adcbe9b1aeedd4b44acdebedd5edd9b1ccb454b455b45ab45bb45fb461c4ebb4c5b0f5b468c0dab4e8c5cdb46fedddb475b483c4a5ede0b489ede3b493bdb8b49bb541b544b545b54bb556b55ab55bb55ccabec0f1c9e7ecebc6eeb56fc6edecedb576ecf0b57ad7e6ecf3ecf1d7a3c9f1cbeeecf4ecf2cfe9c6b1bcc0b5bbecf7b593d9f7bdfbc2bbecf8ecf9b59cb59db8a3b649b652ecfbb655b659b65becfcd3edd8aec7ddbaccb664d0e3cbbdb1fcc7efbfc6c3ebeff5c3d8d7e2b67aeff7b3d3c7d8d1edd6c8b680b3c6d2c6cfa1b692b3ccc9d4cbb0effeb0deb69db69ed6c9b6a0b741b3edb74eb751b752f0a2b5bebcdabbfcb758b8e5b759b75bb75cc4c2b761b765b766b767b768cbebb777b778b779b780b782f0a6d1a8bebff1b7bfd5b78db4a9cdbbc7d4d5adf1bad6cfb799f1bbbdd1b4b0bebdbfdfb843b844b846b847b848b84db851c1feb859b85ab85bb85db85eb860c1a2b862b864b867b868b86ad5beb86db86fb870beb9d5c2b871b872bfa2cdaff1b5b877bddfb6cbb87bb882b884d6f1f3c3b8cdb88af3c7b0caf3c5f3c9cbf1f3cbd0a6b896f3cfb5d1f3d7f3d2f3d3b7fbb1bfb5daf3d5b944b945b947f3dab950b951b5c8bdeef3dcb953b7a4bff0d6fecdb2b4f0b2dff3ddb95fb961b966f3dfb969f3e3b96bf3dbb96eb976b977b97bb9bfb97eb981b2adbbfecbe3b984b985b986f3edf3e9b989b9dcf3ecbcfdcfe4f3f0f3e7b99df3f2b9a0d7adc6aaba42ba44f3f3ba47f3f4ba53ba56f3f6f3f7ba59ba5cba60ba63c5f1ba6ab4d8ba74ba77ba78ba79ba7aba7cf4a1ba86ba88bbc9f4a2ba8dba99f4a4ba9eba9fb2bef4a6bb40bb49bcaebb4bbb4cbb50bb52bb54bb5bbb5cbb60bb61bb68c3d7bb6fbb75bb78bb79bb7ab7dbbb82bb84bb87c1a3c6c9b4d6d5b3bb8dcbdabb8ff4d2d4c1d6e0bb92bb93bb95bb97c1b8c1bbf4d3beacb4e2f4d5beabbc41bc42f4dbbafdbc48bc4cccc7bc4fc3d3bc53d4e3bfb7bc55bc5ac5b4bc63bc65bc67f4e9bc6acfb5bc6dbc6fbc71bc73bc74bc75cec9bc79bc7bbc7ebc83bc84bc86bc87bc88bc89bc8abc8bcbd8bc8fcbf7d7cfbc97bc99c0dbbc9abc9cbc9dbc9fbd42bd43bd48bd4bbd4cbd4dbd4ebd4fbd54bd55bd57bd58bd59bd5fbd64bd67bd6abd6bbd6cbd6fbd71d0f5bd79bd7abd7bbd7dbd7ebd81bd85bd91bd97bd9bbe40be41be42be43be46be49be4abe51be52be53f4ecbe54be55be56be57be59be5abe5dbe5fbe60be62be63be64be6cbe6fbe70be74be76be77be7abe7dbe80be82be83be84be86be87be8abe8ebe8fbe92be95be98be9abf40bf46bf49bf4abf4ebf4fbf50bf57bf60bf63bf64bf66bf67bf68bf6bbf70bf73bf76bf77bf7abf7cbf7ebf80f7e3bf82bf83b7b1bf87bf8abf8dbf8ebf90bf97bf98bf99bf9cbf9dbfa0c040c048c049c04bc04cc04fc052c05bc05dc05ec05fc061d7ebc064c069c06ac06dc06fc070c071c073c074c075c077f4eec07cf3beb8d7c8b1f3c1c09bc09cc09db9decdf8d8e8bab1eeb7eeb9c146c14beebbd5d6d7efc14cd6c3c150caf0c152c154c155eebec15cc15dc15fc160c161c162d1f2c7bcc3c0b8e1c1e7f4c6d0dfc174c8bac177c178c17df4c9f4cbc183d9fab8fed3f0ceccb3e1c18cf1b4d2eec195cfe8f4e2b4e4f4e4f4e5f4e6c244bab2f4e8c24eb7add2edd2abc0cfbfbceba3d5dfeac8f1f3b6f8c4cdf1e7b8fbbac4d4c5b0d2f1eac261f1f1b6fad2aeb3dcb5a2b9a2f1f6c1c4f1f8c27dc6b8bedbc284c285c287c288c28ec293c294c295c296c297c299c29ac29cc2a0c340edb2d2dec343cbc1d5d8c8e2c0dfbca1ebc1d0a4d6e2b6c7b8d8b8ceb9c9d6abb7cabce7b7bec355ebc7bfcfebc5d3fdebc8b7ceceb8ebd0b5a8b1b3cca5c5d6ebd1c5dfebceebd5b0fbbafad8b7f1e3bfe8ebd7ebd8d0d8ebddc4dcd6acc37bb4e0c37cc37dc2f6bcb9bdc5c384c38bc391b8accdd1c397c39bc6a2ccf3d2b8c449b8afb8adebe8c7bbcdf3c453d0c8c458c45bc8f9d1fcebecebe9c463b8b9cfd9cdc8b0f2ebf6c465ebf5b2b2b8e0c471c473c477c4a4cfa5c47aebf9c47dc5f2c481c487c9c5c48bc48ee2dfc491c492c493cdceb1dbd2dcc497c498c49ac49ec4a0c544c545c546c54bc54cb3bcc550eab0c552d7d4b3f4d6c1d6c2c55fd5e9becaf4a7f4a8f4a9becbc563c564c565c566c9e0c9e1c568f3c2cae6c56dc56ec56fe2b6cbb4cee8d6dbc578babdf4b3b0e3c579f4b6b6e6b2b0cfcff4b4b4acc580cda7cbd2c593f4bdc596f4bec59ac59cc59ef4bfc640c641f4dec1bcc644c9abc646c647c648b0acd3f3c9d6c3a2dcbdd6a5dccfbde6c2abdcbeb7d2b0c5d0bebba8b7bcdcbfc7dbc663d1bfc669d4b7dcdbdcdfcca6c3e7c66ebfc1dcd9b0fab9b6dcd3dcc4c8f4bfe0c672c9bbd3a2c67bdcdac6bbc680dcdec3afb7b6c7d1c3a9dce2dcd4bea5c68cdcf8c68ddce7c695b4c4c3a3dcf2dcefc69ddceed2f0b2e8c8d7c8e3dcf7c745b2ddc747dcf3bcf6bbc4c750c757c759bac9ddb6ddb1ddb0c764c0f2c766c9afddaec76fc772ddb8c774ddacc776ddb9ddadc4aac0b3c781c3a7ddbcddd1bed5befac78dc791ddc5ddbfb2cbddcbb2a4c6d0c79ec841ddd4c1e2b7c6c843c846c848ddc4ddcdccd1c84fddc2c3c8c6bcceaec855c85fc861c863c864c866dde6c86eddc7dde0c2e4dde1c87ec884d6f8b8f0c6cfc891b6adc894dde2baf9d4e1dde7c898c899b4d0bffbc89dc89eddddb5d9c946bdafc94cc950c3c9cbe2c958ddf2c965c6d1d5f4ddf3c96dc96eddefdde8d0eec974c8d8ddeec977dde9ddeacbf2b1cdc981c982c5eec98fc994dea4dea3c99eca43c3efc2fbca4eca4fd5e1ca51ceb5ddfdb2ccca5ccadfca61ca69b1ceca6dca6edeacdea6bdb6c8efca74ca77ca7eca80ca81ca82ca8adea7ca8eca8fca92ca9ac0d9ca9fb1a1deb1cb43cb45cb4acb4bcb4ecb51cb53d1a6deb5deafcb5ddeb0cb5fd0bdcb60cb61deb4caeddeb7cb6adebbbde5cb7bb2d8c3eac5badebccb87ccd9cb8eb7aacb92cb9fcc40cc41d4e5cc44cc47cc4acc4bcc4ecc4fcc56dec1cc59cc5ccc64cc6dcc6fcc70cc7df2aebba2c5b0f2afcc8ed0e9cc94d3ddcc96cc9db3e6caadbae7f2b5cec3f2b8b0f6f2beb2cff2bcd4e9f2bff2bdcd64f2c7f2c4f2c0f2c1c7f9c9dff2c8b5b0cd77f2c3bbd7cddcd6ebf2d2f2d4b8f2f2cbcd8bf2cec2f9cd8cf2d9d3bccd91b6eacaf1b7e4f2d7cd98f2daf2ddf2dbf2dccd9ed1d1d6a9f2e3c3dbf2e1f2e8f2e6f2e9f2dff2eab2f5ce60f2f2d0abf2f5ce67bbc8f2f9ce6ff2f0f2f6ce72ce74ce76f2f3bafbb5fbce81ce84f2ebc8dac3f8ce9ef3a7f2fcf3abc2ddcf4ef3aef3b0cf55f3a1cf57f3accf5ef2fef3b4cf75cf78cf7ccf7dd0b7cf81f3b8cf89cf90cf91cf92cf94c8e4f3b6f3bbb4c0cfa0d043d04dd051f3bcd055d1aad05af4acd05cd0d0d1dcd066d067bdd6d1c3d06cd06ed06fbae2e1e9d2c2b1edc9c0cba5f1c4d07ad6d4f1c5f4c0f1c6d4acf1c7f4c2b4fcc5dbccbbd0e4d090d092d096f1c8d9f3b1bbd141d143b8a4d146d147f1cad14fb2c3c1d1d151d152d7b0d159d2e1d4a3f4c3c8b9d161d162f4c4d165f1d4d16fc9d1c5e1c2e3b9fcf1d3d175f1d5b9d3d17ad17df1dbd182bad6b0fdf1d9d18dd18ec8eccdcaf1ddf1ded240d243f1dfd24acfe5d252d253d25cf4c5bdf3d264d268f1e0d26dd270d272d275d277d27ad281cef7d2aaf1fbb8b2d286d287d289d28ad28ed292d295d296d297d299d2a0d344d345d347d348d34ad34dd350d351d358d35bd35dd35ebdc7f5fdf5fed368bde2b4a5d36ed378d37cd1d4d386d387d38bd38dd38fd391d393d396d399d39ad39bd39ed3a0d441d445d447d44cd44fd453d455d456d458d45cd45dd45ed462d467eebad470d471d472d474d475d47bd47ed481d483d484d487d48ad48cd48dd48ed48fd491d492d493d494d49cd541d543d544d546d3fed549d54ad54ecac4d551d554d556d55ad55cd55dd55fd560d561d562d564d568d569d56cd56ed575d578d57bd57ed581d584d588d589d58ad58cd58fd593d597d598d599d59bd59dd59ed59fd640d642d643d647d649d64ad64dd64fd653d654d656d65ad65cd65dd65ed660e5c0d667d669d66bd66fd671d672d674d675d676d678d67bd67cf6a5d683d686d687d68ed694d699d69cd743d746d748d749d750d752d754d755d756d759beafd764c6a9d767d768d769d76ad76cd76fd775d778d77bd783d785d787d789d78bd78cd78fd792d793b9c8d842d847bbedb6b9d84dd84ecde3d851d853f5b9ebe0cff3bbbfbac0d4a5d869f5f4b1aab2f2d875f5f5f5f7bad1f5f6c3b2d882d883f5f9f5f8d890d891d893d894d895d89ad89bd89cd89dd89ed89fd8a0d940d941d942d944d945d946d948d949d94ad94dd94ed94fd951d952d953d954d955d956d959d95ad95cd95fd960d963d965d96cd96dd96ed970d972d974d975d976d978d97cd980d98dd98ed98fd990d997d998d99ad99bd99dd99ed9a0da41da42da45da46da48b3e0c9e2f4f6bad5f4f7d7dfda5bf4f1b8b0c6f0b3c3b3acd4bdda77c8a4da85d7e3f5c3d6bada96b0cfb5f8f5caf5c5f5c7f5cbbee0b8fadb45f5d0bfe7b9f2f5bcc2b7ccf8bcf9db52db54db5cf5d4d3bbcca4db60f5d7bee1f5d8d7d9db75db78f5e0f5e5cce3e5bfb5b8f5e3f5e8db84db88db8bf5bedb94db95db98db99b6d7f5edf5eaf5ebd4eadc4cf5eeb3f9dc50dc51dc53dc55dc57f5f0dc5cdc62dc6bc9edb9aac7fbdc6edc6fdc7adc82dc83dc85dc87dc88dc89dc8adc8edc97dc9bdc9edc9fdd46dd53dd56dd57dd58dd59dd5edd60dd64dd65dd67dd6ddd6edd6fdd70dd74dd76dd77dd78dd7add82dd85dd86dd8bdd8fdd94dd95dd97dd9add9bdd9edda0de40de41de44de47de48de49de52de57de5ade5cde5dde5ede5fd0c1b9bcb4c7b1d9c0b1de6cb1e6de6fde70de71b3bdc8e8de72de76de78de79de7ade7bd3d8c6f9d1b8d3adbdfcb7b5de89ccf6e5c4e5c8e5c7b5cfc6c8b5fcde8fcaf6de92c3d4b1c5bca3de95d7b7cdcbcbcdccd3e5cbc4e6e5cde5d0de9dcdb8d6f0e5cfde9ecdbede9fe5d1b6badf40cda8cac5b3d1cbd9d4ece5d2b7eadf42df45b4fedf4cdf4de5d3e5d4d2dddf51b1c6d3e2b6ddcbecdf57d3f6df5adf5bdf5cb1e9df5eb6f4e5dae5d8e5d9b5c0df5fdf60df61e5dcdf62df64df66df68df69c7b2d2a3e5dbdf6dd4e2d5dadf71df74d7f1df76df77df78df7adf7ce5e1b1dcd1fbdf7ee5e2e5e4df80df83df84df85df89d2d8c4c7b0eedf97d0b0baaac7f1c9dbdba1d3f4bdbcc0c9dbaebfa4dbabe053b2bfb9f9e05de05fb6bcb6f5e075b1c9e08de08fe090d3cff4fac7f5d7c3c5e4f4fcbec6e145e147e148f5a1baa8cbd6f5a4c0d2b3eaf5a8e153bdcdbfe1cbe1e159b4bcd7edb4d7f5aef5add0d1e165e168f5b0e16ef5b2e174f5b5f5b7f5b6e17cf5b8e184e185e18ab2c9e18bd3d4e18cc0efd6d8d2b0c1bfe18dbdf0e192e194e197b8aae198e19ae19ce19ee240e241e24fe250e256e259e267e268e26be26ee26fe278e284e287e28fe292e29ae29fe2a0e342e343e345e34ae351e354e355e358e35ce35ee360e36be377e379e37ce37ee38ae38ce38ee38fe391e393e394e395e445e44ee450e465e468e47ae480e481e484e489e48ae48fe491e493e49de545e546e54ee54fe550e556e558e559e55ce55ee561e562e564e565e568e56be570e571e579e581e583e58ae58ce591e592e596e640e642e649e650e652e660e667e669e66ae66de67ae680e681e682e684e68de697e69ce742e743f7e9e748e749e74ee752e755e756e759e774e778e782e785e786e78ae78be78ce793e79de846e847e849e84be851e854e861e862e863e86ae86be86ee870e872e87ae880e885e887e88ce88de88ee88fe891e94ce954e956e957e95be95de95ee95fe963e965e967e968e96ae96ce96de974e976e977e978e979e97be97ce982e987e98ee990e991e993e998e99ce99fea40ea41ea48ea49ea4aea4cea50ea55ea56ea59b8b7dae4ea69dae6c8eeea6eb7c0d7e8b0a2cdd3dae9b8bdc2aac4b0bdb5ea79cfdeb1ddea83ea84ea85daecd4baea87b3fdea88ea89c5e3daeeea8edaefea90c1eaccd5cfddea91ea93ea96d3e7c2a1daf1eaa0cbe5daf2eb41cbe6b8f4eb45daf3b0afcfb6eb48d5cfeb4ceb4fcbedeb53eb55daf4eb5beb5ceb5dc1a5eb5feb60f6bfeb62f6c0c8b8d1e3d0dbd1c5bcafb9cdeff4eb68b4c6d3baf6c2eb6ab5f1eb6deb70eb72eb73eb78eb79d3ead1a9eb7eeb83eb85c1e3c0d7b1a2eb8ad0e8cff6f6aad5f0f6aceb91bbf4f6aef6adeb95c4dec1d8eb9bcbaacfbcec43ec46f6aff6b1c2b6b0d4c5f9ec56f6b2ec5aec5cec5eec60ec61c7e0beb8beb2ec6fb7c7bfbfc3d2c3e6ec73ec74ec76b8efec78ec7aec7ed1a5ec84ec85f7b0ec8bec8ef7b1ec8fd0acb0b0ec96ec97c7caec9fbecff7b7ed46ed48f7b6b1deed4ff7b9ed5eed61ed63ed66ed6eed77bec2ed83ed87d2f4d4cfc9d8ed8ded91ed93ed94ed95ed97ed98ed9aed9eee40ee41ee42ee43ee44ee48ee49ee4bee52ee55ee5dee5eee65ee68ee69ee6cee6dee6eee77ee7cee7dee7eee80ee81ee86ee87ee8aee8dee90ee99ee9def40ef41ef42ef44ef45ef4cef4eef53ef55ef5aef67ef68ef6aef77ef78cab3ef7cef82ef84ef86ef87ef88ef8bef8def95ef96ef97ef9cef9ef041f042f044b2cdf048f049f04af04ef053f054f056f057f05af05ef062f7d1f072f073f077f07af07ef081f082f086f087f088f7d2f08bcad7d8b8d9e5cfe3f0a5dcb0f152f153f154f159f15af162f167f16af16bf16cf16ef176f177f178f17bf17ef182f184f186f189f194f195f198f199f19ff241f245f247f24bf254f255f258f259f25ff26ef271f276f27df285f287f289f28af28cf294f29cf29ef340f341f345f348f34af34bf34ff350f351b9c7f35ff7bbbaa1f7c0f7c2f36cf374f7c7cbe8f377b8dff381f7d4f383f384f7d6f38af7d8f7daf38cf7d7f38ef391f394f7d9f3a0f44ef450f7dff457f7e0f459f45bf45cf45df45ef462dbcbf464d8aae5f7b9edbffdbbeaf7c9c6c7f7c8f7cdf475cebaf7cec4a7f47cf47ef494f499f547f552f555f556f557f55af55bf563f564f56cf56ef56ff571f572f578f57df585f58bf58ef58ff594f596f597f599f59bf5a0f645f646f647f648f64cf654f655f656f659f668f66af66cf66df66ef670f671f674f676f677f678f679f680f686f689f68af692f693f694f695f697f69ef69ff6a0f742f74af74bf74cf756f75bf75ef764f76bf77af77cf842f844f846f848f849f84df850f851f853f860f863f864f865f866f86bf86ff872f878f87cf881f884f886f888f889f88af899f89cf89df89ff941f943f945f94df94ef956f959f95af95bf95df95ef961f969f96cf96ff977f985f987f98df998fa41fa46fa48fa4cfa4ffa51fa55fa57fa58fa5efa5ffa61fa63fa6cfa70fa76fa84fa8bfa8dfa90fa96fa97fa98fa9bfb57fb58fb5bfb75fb78fb79fb7dc2b9fb80f7e6f7e7fb87fb8cf7e8c2b4fb8efb90f7eaf7ebfb9cc2f3fb9ffba0fc42f4effc4cfc4dc2e9fc4ef7e2fc4fbbc6fc5acaf2c0e8f0a4fc5bfc5cc7adc4acfc61f7ecf7edf7eefc63f7eff7f4fc68f7f6fc71fc73fc74ede9edeaedebfc77fc81fc82b6a6b9c4fc8acaf3fc93f7f8b1c7f7fdfd52fd53fd56fd57fd58fd5afd65fd66fd67fd68fd69fd6cfd6dfd70fd72fd78fd7cfd7dfd88fd90fd94fd95d9dfa3a1a3a3a1e7a3a5a3a6a3a8a3a9a3aaa3aba3aca3aea3afa3b0a3b1a3b2a3b3a3b4a3b5a3b6a3b7a3b8a3b9a3baa3bba3bca3bda3bea3bfa3c0a3c1a3c2a3c3a3c4a3c5a3c6a3c7a3c8a3c9a3caa3cba3cca3cda3cea3cfa3d0a3d1a3d2a3d3a3d4a3d5a3d6a3d7a3d8a3d9a3daa3dba3dca3dda3dea3dfa3e0a3e1a3e2a3e3a3e4a3e5a3e6a3e7a3e8a3e9a3eaa3eba3eca3eda3eea3efa3f0a3f1a3f2a3f3a3f4a3f5a3f6a3f7a3f8a3f9a3faa3fba3fca3fd------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------a3fea3a4"};
-  const legacyMap = { s: new Map(), g: new Map() };
-  { const cs = [...LEGACY.c]; cs.forEach((ch, i) => { for (const k of ["s","g"]) { const h = LEGACY[k].substr(i*4, 4); if (h !== "----") legacyMap[k].set(ch, h); } }); }
-  function legacyEncode(txt, k) {
-    const out = [];
-    for (const ch of txt) {
-      const cp = ch.codePointAt(0);
-      if (cp < 0x80) { out.push(cp); continue; }
-      const h = legacyMap[k].get(ch);
-      if (!h) { out.push(0x3f); continue; } // 変換できない文字は ?
-      if (h.startsWith("00")) out.push(parseInt(h.substr(2,2),16));
-      else out.push(parseInt(h.substr(0,2),16), parseInt(h.substr(2,2),16));
-    }
-    return out;
-  }
-  // ===== Wearfit ABプロトコル =====
-  // 形式: AB 00 LEN FF CMD 80 [payload]  (LEN = FF以降のバイト数)
-  // 参考: github.com/fbiego/dt78 DT78_COMMANDS.md
-  // ※ リセット(0x23)とOTA(0x25)は危険なので実装しない
-  const abFrame = (cmd, payload = [], sub = 0x80) => {
-    const body = [0xff, cmd, sub, ...payload];
-    return new Uint8Array([0xab, (body.length >> 8) & 0xff, body.length & 0xff, ...body]);
-  };
-  const abChar = () => [...chars.values()].find(c => c.uuid.toLowerCase().startsWith("6e400002"));
-  async function abSend(frame, what) {
-    const c = abChar();
-    if (!c) { log("送信先(6E400002)が見つかりません。先に接続してください", "l-err"); return; }
-    try {
-      const parts = [frame.slice(0, 20)];
-      for (let i = 20, n = 0; i < frame.length; i += 19, n++) parts.push(new Uint8Array([n, ...frame.slice(i, i + 19)]));
-      for (const part of parts) {
-        if (c.properties.writeWithoutResponse) await c.writeValueWithoutResponse(part);
-        else await c.writeValueWithResponse(part);
-        await new Promise(r => setTimeout(r, 30));
-      }
-      log(`TX ${what}: ${toHex(new DataView(frame.buffer))}`, "l-tx");
-    } catch (e) { log(`送信エラー(${what}): ${errText(e)}`, "l-err"); }
-  }
-  const timeFrame = (d, label) => { const y = d.getFullYear();
-    return [abFrame(0x93, [0x00, y >> 8, y & 0xff, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]), label]; };
-  const hm = id => { const [h, m] = $(id).value.split(":").map(Number); return [h || 0, m || 0]; };
   const actions = {
-    time: () => { const d = new Date(), y = d.getFullYear();
-      return [abFrame(0x93, [0x00, y >> 8, y & 0xff, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]), "時刻合わせ"]; },
-    timePlus1: () => timeFrame(new Date(Date.now() + 3600e3), "時刻(+1時間・確認用)"),
-    timeCustom: () => { const v = $("customTime").value; const d = v ? new Date(v) : new Date();
-      return timeFrame(isNaN(d) ? new Date() : d, "時刻(指定)"); },
-    timeTest: () => { const d = new Date(Date.now() + 3600e3), y = d.getFullYear();
-      return [abFrame(0x93, [0x00, y >> 8, y & 0xff, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]), "時刻テスト(+1時間)"]; },
-    find: () => [abFrame(0x71), "ウォッチを探す"],
-    battery: () => [abFrame(0x91, [0x01]), "バッテリー要求"],
-    h24: () => [abFrame(0x7c, [0x02]), "24時間表示"],
-    h12: () => [abFrame(0x7c, [0x01]), "12時間表示"],
-    raiseOn: () => [abFrame(0x77, [0x01]), "手首点灯ON"],
-    raiseOff: () => [abFrame(0x77, [0x00]), "手首点灯OFF"],
-    hrOn: () => [abFrame(0x31, [0x01], 0x09), "心拍測定開始"],
-    hrOff: () => [abFrame(0x31, [0x00], 0x09), "心拍測定停止"],
-    notify: () => { const ttl = $("notifTitle").value.trim(), body = $("notifText").value || "Hello";
-      const txt = ttl ? `${ttl}:${body}` : body, enc = $("notifEnc").value, type = Number($("notifType").value);
-      let t;
-      if (enc === "utf8") t = [...new TextEncoder().encode(txt)];
-      else if (enc === "gbk" || enc === "sjis") t = legacyEncode(txt, enc === "gbk" ? "g" : "s");
-      else { t = []; for (const ch of txt) { const cu = ch.charCodeAt(0); t.push(...(enc === "utf16be" ? [cu >> 8, cu & 0xff] : [cu & 0xff, cu >> 8])); } }
-      if (t.length > 96) { t = t.slice(0, 96); if (enc.startsWith("utf16")) { if (t.length % 2) t.pop(); } else if (enc !== "utf8") {} else while (t.length && (t[t.length - 1] & 0xc0) === 0x80) t.pop(); if (enc === "utf8" && t.length && t[t.length - 1] >= 0xc0) t.pop(); }
-      return [abFrame(0x72, [type, 0x02, ...t]), `通知(${enc}, type ${type})`]; },
-    quietOn: () => { const [a, b] = hm("qStart"), [c, d] = hm("qEnd"); return [abFrame(0x76, [0x01, a, b, c, d]), "おやすみON"]; },
-    quietOff: () => { const [a, b] = hm("qStart"), [c, d] = hm("qEnd"); return [abFrame(0x76, [0x00, a, b, c, d]), "おやすみOFF"]; },
+    time:     async () => { if (await send(timeFrame(), "時刻合わせ")) toast("時刻を合わせました"); },
+    find:     async () => { if (await send(frame(0x71), "探す")) toast("ウォッチを鳴らしました"); },
+    battery:  async () => { await send(frame(0x91, [1]), "残量"); },
+    hr:       async () => { if (await send(frame(0x31, [1], 0x09), "心拍開始")) { toast("測定中…ウォッチを着けたままに"); $("vHr").textContent = "…"; setTimeout(() => send(frame(0x31, [0], 0x09), "心拍停止"), 40000); } },
+    notify:   async () => {
+      const title = $("nTitle").value.trim(), body = $("nBody").value.trim();
+      if (!body) { toast("本文を入れてください"); return; }
+      let t = [...new TextEncoder().encode(title ? `${title}:${body}` : body)];
+      if (t.length > 96) { t = t.slice(0, 96); while (t.length && (t[t.length - 1] & 0xc0) === 0x80) t.pop(); if (t.length && t[t.length - 1] >= 0xc0) t.pop(); }
+      if (await send(frame(0x72, [Number($("nType").value), 0x02, ...t]), "通知")) { toast("送りました"); store.set("nTitle", title); store.set("nType", $("nType").value); }
+    },
+    h24:      () => send(frame(0x7c, [2]), "24h").then(ok => ok && toast("送信しました")),
+    h12:      () => send(frame(0x7c, [1]), "12h").then(ok => ok && toast("送信しました")),
+    raiseOn:  () => send(frame(0x77, [1]), "手首ON").then(ok => ok && toast("送信しました")),
+    raiseOff: () => send(frame(0x77, [0]), "手首OFF").then(ok => ok && toast("送信しました")),
+    quietOn:  () => { const [a, b] = hm("qS"), [c, d] = hm("qE"); return send(frame(0x76, [1, a, b, c, d]), "おやすみON").then(ok => ok && toast("送信しました")); },
+    quietOff: () => { const [a, b] = hm("qS"), [c, d] = hm("qE"); return send(frame(0x76, [0, a, b, c, d]), "おやすみOFF").then(ok => ok && toast("送信しました")); },
   };
-  document.querySelectorAll("button.ab").forEach(b => b.onclick = () => { const [f, w] = actions[b.dataset.act](); abSend(f, w); });
+  document.querySelectorAll("button.act").forEach(b => b.onclick = () => actions[b.dataset.act]());
 
-  // 受信データの解読(分かるものだけ)
-  function abDecode(dv) {
-    const b = []; for (let i = 0; i < dv.byteLength; i++) b.push(dv.getUint8(i));
-    if (b[0] !== 0xab || b[3] !== 0xff) return null;
+  // ---- 受信 ----
+  function onRx(ev) {
+    const v = ev.target.value, b = []; for (let i = 0; i < v.byteLength; i++) b.push(v.getUint8(i));
+    log(`RX ${toHex(b)}`);
+    if (b[0] !== 0xab || b[3] !== 0xff) return;
     const cmd = b[4], sub = b[5], p = b.slice(6);
-    if (cmd === 0x91) { const st = ["充電なし","充電中","満充電"][p[0]] || "?"; $("abInfo").textContent = `バッテリー ${p[1]}%(${st})`; return `バッテリー ${p[1]}% / ${st}`; }
-    if (cmd === 0x31 && (sub === 0x09 || sub === 0x0a)) { $("abInfo").textContent = `心拍 ${p[0]} bpm`; return `心拍 ${p[0]} bpm`; }
-    if (cmd === 0x31 && (sub === 0x11 || sub === 0x12)) return `血中酸素 ${p[0]}%`;
-    if (cmd === 0x7d) return p[0] ? "ウォッチから「スマホを探す」" : "スマホを探す 停止";
-    if (cmd === 0x99 || cmd === 0x9d) return `音楽操作 ${["再生/停止","前","次"][p[0]] || p[0]}`;
-    return `cmd 0x${cmd.toString(16)} sub 0x${sub.toString(16)} データ ${p.map(x => x.toString(16).padStart(2,"0")).join(" ")}`;
+    if (cmd === 0x91) $("vBatt").textContent = `${p[1]}%${p[0] === 1 ? "⚡" : ""}`;
+    if (cmd === 0x31 && (sub === 0x09 || sub === 0x0a) && p[0]) $("vHr").textContent = p[0];
+    if (cmd === 0x7d && p[0]) toast("ウォッチから「スマホを探す」");
   }
 
-  $("btnCopy").onclick = async () => {
-    const text = [...logEl.children].map(x => x.textContent).join("\n");
-    try { await navigator.clipboard.writeText(text); log("ログをコピーしました"); }
-    catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); log("ログをコピーしました"); }
-  };
-  $("btnClear").onclick = () => { logEl.innerHTML = ""; };
+  // ---- 接続 ----
+  async function connect() {
+    if (!navigator.bluetooth) return;
+    $("state").textContent = "選択中…";
+    try {
+      device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SVC_UART, SVC_SIFLI] });
+      device.addEventListener("gattserverdisconnected", () => { tx = null; setConnected(false); log("切断"); toast("切断されました"); });
+      $("state").textContent = "接続中…";
+      const server = await device.gatt.connect();
+      const svc = await server.getPrimaryService(SVC_UART);
+      tx = await svc.getCharacteristic(CHR_TX);
+      const rx = await svc.getCharacteristic(CHR_RX);
+      rx.addEventListener("characteristicvaluechanged", onRx);
+      await rx.startNotifications();
+      setConnected(true);
+      log(`接続: ${device.name || device.id}`);
+      toast(`${device.name || "ウォッチ"} に接続しました`);
+      if ($("autoTime").checked) await send(timeFrame(), "自動時刻合わせ");
+      await send(frame(0x91, [1]), "残量");
+    } catch (e) {
+      setConnected(false);
+      log(`接続エラー: ${errText(e)}`);
+      if (!/cancel/i.test(errText(e))) toast("接続できませんでした");
+    }
+  }
+  $("btnConnect").onclick = () => { if (device && device.gatt.connected) device.gatt.disconnect(); else connect(); };
+
+  // ---- 初期化 ----
+  if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
+  $("autoTime").checked = store.get("autoTime", true);
+  $("autoTime").onchange = () => store.set("autoTime", $("autoTime").checked);
+  $("nTitle").value = store.get("nTitle", "Memo");
+  $("nType").value = store.get("nType", "3");
+  setConnected(false);
+  log("HK11 app 起動");
 })();
 </script>
 </body>
