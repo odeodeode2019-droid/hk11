@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>HK11 診断ツール <span class="sub">v6</span></h1>
+<h1>HK11 診断ツール <span class="sub">v7</span></h1>
 <div class="sub">Wearfit Pro ウォッチの通信口を調べて、やりとりを記録します</div>
 
 <div id="nobt" class="warnbox" style="display:none;margin-top:12px">
@@ -75,6 +75,11 @@
     <button class="ab sec" data-act="hrOff">測定停止</button>
   </div>
   <input id="notifText" placeholder="テスト通知の文字(日本語OK・約30文字まで)" value="テスト通知です" autocapitalize="off">
+  <select id="notifEnc">
+    <option value="utf8">文字コード: UTF-8</option>
+    <option value="utf16be">文字コード: UTF-16 BE</option>
+    <option value="utf16le">文字コード: UTF-16 LE</option>
+  </select>
   <button class="ab sec" data-act="notify">テスト通知を送る</button>
   <div class="row">
     <input id="qStart" type="time" value="22:00">
@@ -169,7 +174,7 @@
 
   window.addEventListener("error", e => log("スクリプトエラー: " + e.message, "l-err"));
   window.addEventListener("unhandledrejection", e => log("未処理エラー: " + (e.reason && e.reason.message || e.reason), "l-err"));
-  log("診断ツール v6 起動 / " + navigator.userAgent);
+  log("診断ツール v7 起動 / " + navigator.userAgent);
   log("Web Bluetooth: " + (navigator.bluetooth ? "あり" : "なし"));
   if (!navigator.bluetooth) { $("nobt").style.display = "block"; $("btnConnect").disabled = true; }
 
@@ -375,9 +380,12 @@
     raiseOff: () => [abFrame(0x77, [0x00]), "手首点灯OFF"],
     hrOn: () => [abFrame(0x31, [0x01], 0x09), "心拍測定開始"],
     hrOff: () => [abFrame(0x31, [0x00], 0x09), "心拍測定停止"],
-    notify: () => { let t = [...new TextEncoder().encode($("notifText").value || "Hello")];
-      if (t.length > 96) { t = t.slice(0, 96); while (t.length && (t[t.length - 1] & 0xc0) === 0x80) t.pop(); if (t.length && t[t.length - 1] >= 0xc0) t.pop(); }
-      return [abFrame(0x72, [0x03, 0x02, ...t]), "テスト通知"]; },
+    notify: () => { const txt = $("notifText").value || "Hello", enc = $("notifEnc").value;
+      let t;
+      if (enc === "utf8") t = [...new TextEncoder().encode(txt)];
+      else { t = []; for (const ch of txt) { const cu = ch.charCodeAt(0); t.push(...(enc === "utf16be" ? [cu >> 8, cu & 0xff] : [cu & 0xff, cu >> 8])); } }
+      if (t.length > 96) { t = t.slice(0, 96); if (enc !== "utf8") { if (t.length % 2) t.pop(); } else while (t.length && (t[t.length - 1] & 0xc0) === 0x80) t.pop(); if (enc === "utf8" && t.length && t[t.length - 1] >= 0xc0) t.pop(); }
+      return [abFrame(0x72, [0x03, 0x02, ...t]), `テスト通知(${enc})`]; },
     quietOn: () => { const [a, b] = hm("qStart"), [c, d] = hm("qEnd"); return [abFrame(0x76, [0x01, a, b, c, d]), "おやすみON"]; },
     quietOff: () => { const [a, b] = hm("qStart"), [c, d] = hm("qEnd"); return [abFrame(0x76, [0x00, a, b, c, d]), "おやすみOFF"]; },
   };
