@@ -52,7 +52,7 @@
   <label class="chk"><input type="checkbox" id="autoTime" checked> 接続したら自動で時刻合わせ</label>
   <div class="stat" style="margin-top:12px">
     <div><b id="vBatt">--</b><span>バッテリー</span></div>
-    <div><b id="vHr">--</b><span>心拍</span></div>
+    <div><b id="vSteps">--</b><span>今日の歩数</span></div>
   </div>
 </div>
 
@@ -62,8 +62,23 @@
     <button class="big act" data-act="time" disabled><span class="ico">🕒</span>時刻合わせ</button>
     <button class="big act" data-act="find" disabled><span class="ico">📳</span>ウォッチを探す</button>
     <button class="big act" data-act="battery" disabled><span class="ico">🔋</span>残量を更新</button>
-    <button class="big act" data-act="hr" disabled><span class="ico">❤️</span>心拍を測る<small>約30秒</small></button>
+    <button class="big act" data-act="sync" disabled><span class="ico">🔄</span>健康データ同期</button>
   </div>
+</div>
+
+<div class="card">
+  <h2>健康データ(最新)</h2>
+  <div class="stat">
+    <div><b id="hHr">--</b><span>心拍 bpm</span></div>
+    <div><b id="hBo">--</b><span>血中酸素 %</span></div>
+    <div><b id="hBp">--</b><span>血圧</span></div>
+  </div>
+  <p class="note" id="hTime">ウォッチ本体で測ってから「健康データ同期」を押してください。</p>
+  <details style="margin-top:8px">
+    <summary>記録の一覧</summary>
+    <div id="hList" style="font-size:13px;max-height:40vh;overflow:auto"></div>
+    <button id="btnClearHealth" style="margin-top:8px">記録を消去</button>
+  </details>
 </div>
 
 <div class="card">
@@ -94,6 +109,10 @@
       <button class="act" data-act="raiseOff" disabled>OFF</button>
     </div>
     <div class="row"><input id="qS" type="time" value="22:00"><input id="qE" type="time" value="07:00"></div>
+    <div class="row" style="margin-bottom:8px">
+      <button class="act" data-act="hourlyOn" disabled>毎時自動測定ON</button>
+      <button class="act" data-act="hourlyOff" disabled>OFF</button>
+    </div>
     <div class="row">
       <button class="act" data-act="quietOn" disabled>おやすみON</button>
       <button class="act" data-act="quietOff" disabled>OFF</button>
@@ -158,7 +177,15 @@
     time:     async () => { if (await send(timeFrame(), "時刻合わせ")) toast("時刻を合わせました"); },
     find:     async () => { if (await send(frame(0x71), "探す")) toast("ウォッチを鳴らしました"); },
     battery:  async () => { await send(frame(0x91, [1]), "残量"); },
-    hr:       async () => { if (await send(frame(0x31, [1], 0x09), "心拍開始")) { toast("測定中…ウォッチを着けたままに"); $("vHr").textContent = "…"; setTimeout(() => send(frame(0x31, [0], 0x09), "心拍停止"), 40000); } },
+    sync:     async () => {
+      // AB 00 09 FF 51 80 00 YY MM DD HH MM : この日時以降の記録を要求
+      const since = new Date(store.get("lastSync", Date.now() - 7 * 864e5));
+      const f = frame(0x51, [0, since.getFullYear() - 2000, since.getMonth() + 1, since.getDate(), since.getHours(), since.getMinutes()]);
+      syncCount = 0;
+      if (await send(f, "健康データ同期")) { toast("同期中…"); setTimeout(() => { store.set("lastSync", Date.now()); toast(`同期完了(${syncCount}件)`); }, 8000); }
+    },
+    hourlyOn: () => send(frame(0x78, [1]), "毎時測定ON").then(ok => ok && toast("送信しました")),
+    hourlyOff:() => send(frame(0x78, [0]), "毎時測定OFF").then(ok => ok && toast("送信しました")),
     notify:   async () => {
       const title = $("nTitle").value.trim(), body = $("nBody").value.trim();
       if (!body) { toast("本文を入れてください"); return; }
@@ -175,6 +202,32 @@
   };
   document.querySelectorAll("button.act").forEach(b => b.onclick = () => actions[b.dataset.act]());
 
+  // ---- 健康データ ----
+  // 同期で届く: AB 00 0A FF 51 [種類] YY MM DD hh mm v1 v2
+  //   11=心拍(v1) 12=血中酸素(v1) 14=血圧(v1/v2) 0B=ストレス(v1)
+  // 毎時: FF 51 20 YY MM DD hh 歩数(3) kcal(3) 心拍 酸素 上 下 …(推定)
+  let health = store.get("health", {}); let syncCount = 0;
+  const key = (y, mo, d, h, mi) => `${2000 + y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")} ${String(h).padStart(2,"0")}:${String(mi).padStart(2,"0")}`;
+  let saveTimer;
+  function putHealth(k, field, val) {
+    if (!val) return;
+    (health[k] = health[k] || {})[field] = val; syncCount++;
+    clearTimeout(saveTimer); saveTimer = setTimeout(() => { store.set("health", health); renderHealth(); }, 300);
+  }
+  function renderHealth() {
+    const keys = Object.keys(health).sort();
+    const last = f => { for (let i = keys.length - 1; i >= 0; i--) if (health[keys[i]][f]) return [keys[i], health[keys[i]][f]]; return null; };
+    const hr = last("hr"), bo = last("bo"), bp = last("bp");
+    $("hHr").textContent = hr ? hr[1] : "--";
+    $("hBo").textContent = bo ? bo[1] : "--";
+    $("hBp").textContent = bp ? bp[1] : "--";
+    const newest = [hr, bo, bp].filter(Boolean).map(x => x[0]).sort().pop();
+    if (newest) $("hTime").textContent = `最新の記録: ${newest}(全${keys.length}件)`;
+    $("hList").innerHTML = keys.slice(-100).reverse().map(k => { const r = health[k];
+      return `<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span style="color:var(--sub)">${k}</span><span>${r.hr ? "❤️" + r.hr + " " : ""}${r.bo ? "🩸" + r.bo + "% " : ""}${r.bp ? "💪" + r.bp : ""}</span></div>`; }).join("") || "<p class='note'>まだありません</p>";
+  }
+  $("btnClearHealth").onclick = () => { health = {}; store.set("health", health); store.set("lastSync", Date.now() - 7 * 864e5); renderHealth(); toast("消去しました"); };
+
   // ---- 受信 ----
   function onRx(ev) {
     const v = ev.target.value, b = []; for (let i = 0; i < v.byteLength; i++) b.push(v.getUint8(i));
@@ -182,7 +235,20 @@
     if (b[0] !== 0xab || b[3] !== 0xff) return;
     const cmd = b[4], sub = b[5], p = b.slice(6);
     if (cmd === 0x91) $("vBatt").textContent = `${p[1]}%${p[0] === 1 ? "⚡" : ""}`;
-    if (cmd === 0x31 && (sub === 0x09 || sub === 0x0a) && p[0]) $("vHr").textContent = p[0];
+    if (cmd === 0x51 && sub === 0x08) $("vSteps").textContent = (p[0] << 16) | (p[1] << 8) | p[2];
+    if (cmd === 0x51 && p.length >= 7 && [0x11, 0x12, 0x14].includes(sub)) {
+      const k = key(p[0], p[1], p[2], p[3], p[4]);
+      if (sub === 0x11) putHealth(k, "hr", p[5]);
+      if (sub === 0x12) putHealth(k, "bo", p[5]);
+      if (sub === 0x14 && p[5]) putHealth(k, "bp", `${p[5]}/${p[6]}`);
+    }
+    if (cmd === 0x51 && sub === 0x20 && p.length >= 14) {
+      const k = key(p[0], p[1], p[2], p[3], 0);
+      putHealth(k, "hr", p[10]); putHealth(k, "bo", p[11]);
+      if (p[12]) putHealth(k, "bp", `${p[12]}/${p[13]}`);
+    }
+    if (cmd === 0x31 && [0x09, 0x0a].includes(sub) && p[0]) { const d = new Date(); putHealth(key(d.getFullYear() - 2000, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()), "hr", p[0]); }
+    if (cmd === 0x31 && [0x11, 0x12].includes(sub) && p[0]) { const d = new Date(); putHealth(key(d.getFullYear() - 2000, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()), "bo", p[0]); }
     if (cmd === 0x7d && p[0]) toast("ウォッチから「スマホを探す」");
   }
 
@@ -220,7 +286,8 @@
   $("nTitle").value = store.get("nTitle", "Memo");
   $("nType").value = store.get("nType", "3");
   setConnected(false);
-  log("HK11 app 起動");
+  renderHealth();
+  log("HK11 app 起動 v2");
 })();
 </script>
 </body>
