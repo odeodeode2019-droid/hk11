@@ -41,7 +41,7 @@
 </head>
 <body>
 <header>
-  <h1>HK11 <small style="font-size:12px;color:var(--sub);font-weight:500">v3</small></h1>
+  <h1>HK11 <small style="font-size:12px;color:var(--sub);font-weight:500">v4</small></h1>
   <span id="state" class="pill">未接続</span>
 </header>
 
@@ -187,7 +187,8 @@
       if (t.length > 96) { t = t.slice(0, 96); while (t.length && (t[t.length - 1] & 0xc0) === 0x80) t.pop(); if (t.length && t[t.length - 1] >= 0xc0) t.pop(); }
       if (await send(frame(0x72, [Number($("nType").value), 0x02, ...t]), "通知")) { toast("送りました"); store.set("nTitle", title); store.set("nType", $("nType").value); }
     },
-    h24:      () => send(frame(0x7c, [2]), "24h").then(ok => ok && toast("送信しました")),
+    // 7C: 1=12時間 / 0=24時間(Wearfit Pro の set12HourSystem で確認)
+    h24:      () => send(frame(0x7c, [0]), "24h").then(ok => ok && toast("送信しました")),
     h12:      () => send(frame(0x7c, [1]), "12h").then(ok => ok && toast("送信しました")),
     raiseOn:  () => send(frame(0x77, [1]), "手首ON").then(ok => ok && toast("送信しました")),
     raiseOff: () => send(frame(0x77, [0]), "手首OFF").then(ok => ok && toast("送信しました")),
@@ -338,7 +339,7 @@
   $("nType").value = store.get("nType", "3");
   setConnected(false);
   renderHealth(); showSyncInfo();
-  log("HK11 app 起動 v3");
+  log("HK11 app 起動 v4");
 })();
 </script>
 </body>
