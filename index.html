@@ -41,7 +41,7 @@
 </head>
 <body>
 <header>
-  <h1>HK11</h1>
+  <h1>HK11 <small style="font-size:12px;color:var(--sub);font-weight:500">v3</small></h1>
   <span id="state" class="pill">未接続</span>
 </header>
 
@@ -62,7 +62,7 @@
     <button class="big act" data-act="time" disabled><span class="ico">🕒</span>時刻合わせ</button>
     <button class="big act" data-act="find" disabled><span class="ico">📳</span>ウォッチを探す</button>
     <button class="big act" data-act="battery" disabled><span class="ico">🔋</span>残量を更新</button>
-    <button class="big act" data-act="sync" disabled><span class="ico">🔄</span>健康データ同期</button>
+    <button class="big act" data-act="sync" disabled><span class="ico">🔄</span>健康データ同期<small id="syncInfo"></small></button>
   </div>
 </div>
 
@@ -177,13 +177,7 @@
     time:     async () => { if (await send(timeFrame(), "時刻合わせ")) toast("時刻を合わせました"); },
     find:     async () => { if (await send(frame(0x71), "探す")) toast("ウォッチを鳴らしました"); },
     battery:  async () => { await send(frame(0x91, [1]), "残量"); },
-    sync:     async () => {
-      // AB 00 09 FF 51 80 00 YY MM DD HH MM : この日時以降の記録を要求
-      const since = new Date(store.get("lastSync", Date.now() - 7 * 864e5));
-      const f = frame(0x51, [0, since.getFullYear() - 2000, since.getMonth() + 1, since.getDate(), since.getHours(), since.getMinutes()]);
-      syncCount = 0;
-      if (await send(f, "健康データ同期")) { toast("同期中…"); setTimeout(() => { store.set("lastSync", Date.now()); toast(`同期完了(${syncCount}件)`); }, 8000); }
-    },
+    sync:     () => startSync(),
     hourlyOn: () => send(frame(0x78, [1]), "毎時測定ON").then(ok => ok && toast("送信しました")),
     hourlyOff:() => send(frame(0x78, [0]), "毎時測定OFF").then(ok => ok && toast("送信しました")),
     notify:   async () => {
@@ -206,12 +200,12 @@
   // 同期で届く: AB 00 0A FF 51 [種類] YY MM DD hh mm v1 v2
   //   11=心拍(v1) 12=血中酸素(v1) 14=血圧(v1/v2) 0B=ストレス(v1)
   // 毎時: FF 51 20 YY MM DD hh 歩数(3) kcal(3) 心拍 酸素 上 下 …(推定)
-  let health = store.get("health", {}); let syncCount = 0;
+  let health = store.get("health", {});
   const key = (y, mo, d, h, mi) => `${2000 + y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")} ${String(h).padStart(2,"0")}:${String(mi).padStart(2,"0")}`;
   let saveTimer;
   function putHealth(k, field, val) {
     if (!val) return;
-    (health[k] = health[k] || {})[field] = val; syncCount++;
+    (health[k] = health[k] || {})[field] = val;
     clearTimeout(saveTimer); saveTimer = setTimeout(() => { store.set("health", health); renderHealth(); }, 300);
   }
   function renderHealth() {
@@ -226,12 +220,69 @@
     $("hList").innerHTML = keys.slice(-100).reverse().map(k => { const r = health[k];
       return `<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span style="color:var(--sub)">${k}</span><span>${r.hr ? "❤️" + r.hr + " " : ""}${r.bo ? "🩸" + r.bo + "% " : ""}${r.bp ? "💪" + r.bp : ""}</span></div>`; }).join("") || "<p class='note'>まだありません</p>";
   }
+  // ---- 健康データ同期 ----
+  // 返事は1〜2分かけて数百件届くので、決まった秒数ではなく「受信が止まったら完了」とする
+  //   最初の返事を待つ: SYNC_FIRST / 受信が途切れたら完了: SYNC_IDLE / 最長: SYNC_MAX
+  const SYNC_FIRST = 10000, SYNC_IDLE = 6000, SYNC_MAX = 240000;
+  let sync = null; // 同期中だけ { start, count, resp, idle, max }
+  const syncBtn = () => document.querySelector('button[data-act="sync"]');
+  const fmtShort = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  function showSyncInfo() {
+    const t = store.get("lastSyncAt", 0);
+    $("syncInfo").textContent = sync ? `受信中 ${sync.count}件` : (t ? `前回 ${fmtShort(t)}` : "");
+  }
+  async function startSync() {
+    if (sync) { toast("同期中です"); return; }
+    // AB 00 09 FF 51 80 00 YY MM DD HH MM : この日時以降の記録を要求
+    const sinceMs = store.get("lastSync", Date.now() - 7 * 864e5), since = new Date(sinceMs);
+    const f = frame(0x51, [0, since.getFullYear() - 2000, since.getMonth() + 1, since.getDate(), since.getHours(), since.getMinutes()]);
+    // 返事が送信完了より先に届いてもよいように、タイマーは送る前に仕掛ける
+    sync = { start: Date.now(), count: 0, resp: 0 };
+    sync.idle = setTimeout(() => finishSync("idle"), SYNC_FIRST);
+    sync.max = setTimeout(() => finishSync("max"), SYNC_MAX);
+    syncBtn().disabled = true; showSyncInfo();
+    if (await send(f, `健康データ同期(${fmtShort(sinceMs)}以降)`)) toast("同期中…");
+    else finishSync("fail");
+  }
+  // 同期中に届いたものは何でも「まだ続いている」合図として待ち時間を延ばす
+  function syncTick(b) {
+    if (!sync) return;
+    clearTimeout(sync.idle);
+    sync.idle = setTimeout(() => finishSync("idle"), SYNC_IDLE);
+    if (b[0] !== 0xab || b[3] !== 0xff) return;
+    const cmd = b[4], sub = b[5];
+    if (cmd === 0x51 || cmd === 0x52 || cmd === 0xb7) sync.resp++;          // 同期への返事
+    if ((cmd === 0x51 && sub !== 0x08) || cmd === 0x52 || cmd === 0xb7) sync.count++; // 08=今日の現在値は記録に数えない
+    showSyncInfo();
+  }
+  function finishSync(why) {
+    if (!sync) return;
+    const s = sync; sync = null;
+    clearTimeout(s.idle); clearTimeout(s.max);
+    const sec = Math.round((Date.now() - s.start) / 1000);
+    if (why === "fail") { /* 送信エラーはsend()側で表示済み */ }
+    else if (why === "disconnect") { log(`同期中断(切断): ${s.count}件受信, ${sec}秒`); toast(`同期が途中で切れました(${s.count}件)`); }
+    else if (s.resp === 0) { log(`同期: 返事なし(${sec}秒)`); toast("新しい記録はありませんでした"); }
+    else if (why === "max") {
+      // 打ち切り時は次回も同じ日時から取り直す(重複は同じ日時に上書きされるだけ)
+      store.set("lastSyncAt", Date.now());
+      log(`同期打ち切り(${SYNC_MAX / 1000}秒上限): ${s.count}件受信`); toast(`同期を打ち切りました(${s.count}件)`);
+    } else {
+      // 次回は今回の開始時刻以降を要求する
+      store.set("lastSync", s.start); store.set("lastSyncAt", Date.now());
+      log(`同期完了: ${s.count}件受信, ${sec}秒`); toast(`同期完了(${s.count}件)`);
+    }
+    store.set("health", health); renderHealth(); showSyncInfo();
+    syncBtn().disabled = !tx;
+  }
+
   $("btnClearHealth").onclick = () => { health = {}; store.set("health", health); store.set("lastSync", Date.now() - 7 * 864e5); renderHealth(); toast("消去しました"); };
 
   // ---- 受信 ----
   function onRx(ev) {
     const v = ev.target.value, b = []; for (let i = 0; i < v.byteLength; i++) b.push(v.getUint8(i));
     log(`RX ${toHex(b)}`);
+    syncTick(b);
     if (b[0] !== 0xab || b[3] !== 0xff) return;
     const cmd = b[4], sub = b[5], p = b.slice(6);
     if (cmd === 0x91) $("vBatt").textContent = `${p[1]}%${p[0] === 1 ? "⚡" : ""}`;
@@ -258,7 +309,7 @@
     $("state").textContent = "選択中…";
     try {
       device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SVC_UART, SVC_SIFLI] });
-      device.addEventListener("gattserverdisconnected", () => { tx = null; setConnected(false); log("切断"); toast("切断されました"); });
+      device.addEventListener("gattserverdisconnected", () => { tx = null; setConnected(false); log("切断"); toast("切断されました"); finishSync("disconnect"); });
       $("state").textContent = "接続中…";
       const server = await device.gatt.connect();
       const svc = await server.getPrimaryService(SVC_UART);
@@ -286,8 +337,8 @@
   $("nTitle").value = store.get("nTitle", "Memo");
   $("nType").value = store.get("nType", "3");
   setConnected(false);
-  renderHealth();
-  log("HK11 app 起動 v2");
+  renderHealth(); showSyncInfo();
+  log("HK11 app 起動 v3");
 })();
 </script>
 </body>
