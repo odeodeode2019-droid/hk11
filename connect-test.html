@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>HK11 接続テスト</title>
+<style>
+  :root { --bg:#0e1014; --card:#181b22; --line:#262b35; --fg:#eef0f4; --sub:#8e97a6; --acc:#ff8a3d; --ok:#3ecf8e; --err:#ff5c5c; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 -apple-system, "Hiragino Sans", sans-serif; padding:14px 14px calc(30px + env(safe-area-inset-bottom)); }
+  h1 { font-size:20px; margin:6px 2px 4px; }
+  h1 small { font-size:12px; color:var(--sub); font-weight:500; }
+  p.note { font-size:13px; color:var(--sub); margin:0 2px 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; margin-bottom:12px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:12px; width:100%; background:#2a2f3a; color:var(--fg); margin-bottom:8px; text-align:left; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  button.main { background:var(--acc); color:#1a1006; justify-content:center; }
+  button .res { font-size:13px; font-weight:700; white-space:nowrap; }
+  .ok { color:var(--ok); } .ng { color:var(--err); }
+  #log { font-family:ui-monospace, Menlo, monospace; font-size:11px; white-space:pre-wrap; word-break:break-all; max-height:45vh; overflow:auto; background:#0a0c10; border-radius:10px; padding:8px; color:var(--sub); }
+</style>
+</head>
+<body>
+<h1>HK11 接続テスト <small>t1</small></h1>
+<p class="note">iPhoneとウォッチがつながったまま(通知が届く状態)で、上から順に押してください。一覧が出たら HK11 を選び、出なければ「キャンセル」で次へ。最後に「ログをコピー」して貼ってください。</p>
+
+<div class="card" id="tests"></div>
+
+<div class="card">
+  <button class="main" id="btnCopy">ログをコピー</button>
+  <div id="log"></div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const UART = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+  const SIFLI = "00000000-0000-0000-6473-5f696c666973";
+  const TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e", RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+  const S16 = n => `0000${n}-0000-1000-8000-00805f9b34fb`;
+  const OPT = [UART, SIFLI, S16("180a"), S16("180f"), S16("fee7")];
+
+  function log(m) { const d = new Date().toTimeString().slice(0, 8); $("log").textContent += `[${d}] ${m}\n`; $("log").scrollTop = $("log").scrollHeight; }
+  const errText = e => { if (e == null) return String(e); if (typeof e === "string") return e;
+    let t = [e.name, e.message, e.code != null ? `code=${e.code}` : ""].filter(Boolean).join(" / ");
+    if (!t) { try { t = JSON.stringify(e); } catch {} }
+    return (!t || t === "{}") ? String(e) : t; };
+  const toHex = a => [...a].map(x => x.toString(16).padStart(2, "0")).join(" ");
+
+  // 1回に1つの条件だけで試す(以前は3つを1回にまとめていた)
+  const tests = [
+    ["A", "記憶済みの機器 (getDevices)", "getDevices"],
+    ["B", "名前が HK で始まる", { filters: [{ namePrefix: "HK" }], optionalServices: OPT }],
+    ["C", "名前が HK11 ULTRA3", { filters: [{ name: "HK11 ULTRA3" }], optionalServices: OPT }],
+    ["D", "コマンド用サービス (6E400001…9E)", { filters: [{ services: [UART] }], optionalServices: OPT }],
+    ["E", "SiFliサービス", { filters: [{ services: [SIFLI] }], optionalServices: OPT }],
+    ["F", "デバイス情報サービス (180A)", { filters: [{ services: [S16("180a")] }], optionalServices: OPT }],
+    ["G", "バッテリーサービス (180F)", { filters: [{ services: [S16("180f")] }], optionalServices: OPT }],
+    ["H", "FEE7 サービス", { filters: [{ services: [S16("fee7")] }], optionalServices: OPT }],
+    ["I", "すべての機器 (比較用)", { acceptAllDevices: true, optionalServices: OPT }],
+  ];
+
+  let device = null;
+  async function tryConnect(d, tag) {
+    device = d;
+    log(`${tag}: 選択 name=${d.name || "(なし)"} id=${d.id}`);
+    try {
+      const server = await d.gatt.connect();
+      log(`${tag}: GATT接続 OK`);
+      const svc = await server.getPrimaryService(UART);
+      const tx = await svc.getCharacteristic(TX), rx = await svc.getCharacteristic(RX);
+      let got = false;
+      rx.addEventListener("characteristicvaluechanged", ev => { const v = ev.target.value, b = []; for (let i = 0; i < v.byteLength; i++) b.push(v.getUint8(i)); got = true; log(`${tag}: RX ${toHex(b)}`); });
+      await rx.startNotifications();
+      await tx.writeValueWithoutResponse(new Uint8Array([0xab, 0, 4, 0xff, 0x91, 0x80, 1]));
+      log(`${tag}: 残量要求を送信`);
+      await new Promise(r => setTimeout(r, 2000));
+      log(got ? `${tag}: ★返事あり = この方法でアプリが使える` : `${tag}: 返事なし`);
+      return got ? "★成功" : "接続のみ";
+    } catch (e) { log(`${tag}: 接続エラー ${errText(e)}`); return "接続失敗"; }
+    finally { try { d.gatt.disconnect(); } catch {} }
+  }
+
+  async function run(tag, opts, el) {
+    el.textContent = "…"; el.className = "res";
+    log(`--- ${tag} 開始`);
+    let r;
+    try {
+      if (opts === "getDevices") {
+        if (!navigator.bluetooth.getDevices) { log(`${tag}: getDevices 未対応`); r = "未対応"; }
+        else {
+          const list = await navigator.bluetooth.getDevices();
+          log(`${tag}: ${list.length}台 ${list.map(d => `${d.name || "(なし)"}[${d.id}]`).join(", ")}`);
+          const d = list.find(x => /hk11/i.test(x.name || ""));
+          r = d ? await tryConnect(d, tag) : (list.length ? "HK11なし" : "0台");
+        }
+      } else {
+        log(`${tag}: 条件 ${JSON.stringify(opts.filters || "acceptAll")}`);
+        const d = await navigator.bluetooth.requestDevice(opts);
+        r = await tryConnect(d, tag);
+      }
+    } catch (e) { log(`${tag}: エラー ${errText(e)}`); r = /cancel/i.test(errText(e)) ? "出ず/取消" : "エラー"; }
+    el.textContent = r; el.className = "res " + (r.startsWith("★") ? "ok" : "ng");
+  }
+
+  for (const [tag, label, opts] of tests) {
+    const b = document.createElement("button");
+    b.innerHTML = `<span>${tag}. ${label}</span><span class="res"></span>`;
+    b.onclick = () => run(tag, opts, b.querySelector(".res"));
+    $("tests").appendChild(b);
+  }
+
+  $("btnCopy").onclick = async () => {
+    const t = $("log").textContent;
+    try { await navigator.clipboard.writeText(t); alert("コピーしました"); }
+    catch { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); alert("コピーしました"); } catch { alert("コピーできませんでした。ログを長押しで選択してください"); } ta.remove(); }
+  };
+
+  log(`接続テスト t1 / ${navigator.userAgent}`);
+  log(navigator.bluetooth ? "Web Bluetooth: あり" : "Web Bluetooth: なし(Bluefyで開いてください)");
+})();
+</script>
+</body>
+</html>
